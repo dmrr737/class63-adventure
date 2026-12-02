@@ -7058,6 +7058,55 @@ let P4PARTY=null,P4CX=null,P4X=null;
   try{const R=S.run,a=R&&R.actor&&bUnit(R.actor);if(!a||a.side!=="p"||!a.p4)return;
     const bst=document.querySelector("#modal .bcl .bcb .bst");if(!bst||bst.parentNode.querySelector(".p4bt"))return;
     bst.insertAdjacentHTML("afterend",`<div class="p4bt" title="${esc(P4[a.p4].d)}">${p4Ic(a.p4)}<span>被動：<b>${esc(P4[a.p4].n)}</b></span></div>`)}catch(e){console.error(e)}}}
+/* ===== 五階（Lv.300，promoTier≥5）被動技能「傳承」（V363）：覆蓋層，接在 passive4.js 之後 =====
+   老師 2026-12-02 指定。五階角色同時保留四階被動（promoted4 仍為 true）。
+   效果：戰鬥開始（第 1 波出場前，R.p5done 記錄只做一次）時，依「被動持有者的進場數值」給其他隊友（不含自己）加成：
+   戰士 戰意傳承：物防＋持有者物防×30%、魔防＋持有者魔防×30%
+   巫師 奧術傳承：魔力上限＋持有者魔力上限×30%（目前魔力不變）
+   牧師 虔敬傳承：生命上限＋持有者魔力上限×30%（目前生命同時增加）
+   獵人 精準傳承：暴擊傷害＋持有者暴擊傷害×25%
+   刺客 狠戾傳承：物攻＋持有者物攻×30%
+   乞丐 迅捷傳承：速度＋持有者速度×15%（行動值重算）
+   同一隊有多位五階持有者時各自生效（都用加成前的數值計算，不會互相滾雪球）。比例在 P5V。
+   圖示：assets/icons/passive/p5_{w,g,p,h,a,b}.png（還沒有圖時用職業色暫代方塊，同四階）。 */
+const P5={
+ w:{cls:"戰士",n:"戰意傳承",c:"#d9532b",d:"戰鬥中所有隊友獲得等同自身 30% 物理及魔法防禦力的額外物理及魔法防禦力。"},
+ g:{cls:"巫師",n:"奧術傳承",c:"#6a73ff",d:"戰鬥中所有隊友獲得等同自身 30% 魔力的額外魔力上限。"},
+ p:{cls:"牧師",n:"虔敬傳承",c:"#e8c44a",d:"戰鬥中所有隊友獲得等同自身 30% 魔力的額外生命上限。"},
+ h:{cls:"獵人",n:"精準傳承",c:"#3f9a55",d:"戰鬥中所有隊友獲得等同自身 25% 暴擊傷害的額外暴擊傷害。"},
+ a:{cls:"刺客",n:"狠戾傳承",c:"#5a3a8c",d:"戰鬥中所有隊友獲得等同自身 30% 物理攻擊力的額外物理攻擊力。"},
+ b:{cls:"乞丐",n:"迅捷傳承",c:"#8d7a66",d:"戰鬥中所有隊友獲得等同自身 15% 速度的額外速度。"}};
+const P5V={w:.3,g:.3,p:.3,h:.25,a:.3,b:.15};
+const p5Key=s=>s&&typeof promoTier==="function"&&promoTier(s)>=5&&P4K[s.cls]||null;
+const p5Ic=k=>`<span class="p4ic" style="--c:${P5[k].c}">${P5[k].n[0]}<img src="${IP(`assets/icons/passive/p5_${k}.png`)}" alt="" onerror="this.remove()"></span>`;
+const p5Box=(k,pre)=>`<div class="p4ps" data-p5="${k}">${p5Ic(k)}<div class="p4t"><b>${pre||""}被動技能「${esc(P5[k].n)}」</b><div>${esc(P5[k].d)}</div></div></div>`;
+{const _bu=bUnitP;bUnitP=function(s,pos){const u=_bu.apply(this,arguments);u.p5=p5Key(s);return u}}
+function p5Apply(R){
+  if(!R||R.p5done)return;R.p5done=1;
+  const P=R.units.filter(u=>u.side==="p"),own=P.filter(u=>u.p5);if(!own.length)return;
+  const snap=new Map(P.map(u=>[u,{def:u.def,mdef:Number.isFinite(u.mdef)?u.mdef:u.def,mpMax:u.mpMax,critD:u.critD||CRIT_DMG,atk:u.atk,spd:u.spd}]));
+  own.forEach(o=>{const k=o.p5,v=P5V[k],b=snap.get(o);
+    P.forEach(t=>{if(t===o)return;
+      if(k==="w"){t.def+=Math.floor(b.def*v);if(Number.isFinite(t.mdef))t.mdef+=Math.floor(b.mdef*v)}
+      else if(k==="g")t.mpMax+=Math.floor(b.mpMax*v);
+      else if(k==="p"){const x=Math.floor(b.mpMax*v);t.hpMax+=x;t.hp+=x}
+      else if(k==="h")t.critD=(t.critD||CRIT_DMG)+b.critD*v;
+      else if(k==="a")t.atk+=Math.floor(b.atk*v);
+      else if(k==="b"){t.spd+=b.spd*v;t.av=10000/bSpdEff(t.spd)}});
+    bLog(`${o.name} 的「${P5[k].n}」強化了隊友！`)})}
+{const _sp=bSpawn;bSpawn=function(){const R=bR();if(R&&!R.wave)p5Apply(R);return _sp.apply(this,arguments)}}
+/* 顯示：旅店角色頁、授階教堂（進階後獲得）、戰鬥左下角 */
+{const _pb=promoBlock;promoBlock=function(s){const h=_pb(s),k=p5Key(s);return k?h+p5Box(k):h}}
+{const _pc=pChapel;pChapel=function(){_pc();
+  const s=ui.sid&&stu(ui.sid),nx=s&&s.ready&&promoNext(s);if(!nx||nx.tier!==5)return;
+  const k=P4K[s.cls];if(!k)return;
+  const p=[...document.querySelectorAll("#modal .pb p.muted")].find(e=>e.textContent.indexOf("加成：")===0);if(!p)return;
+  p.insertAdjacentHTML("afterend",p5Box(k,"進階後獲得"))}}
+{const _pt=pBattle;pBattle=function(){_pt.apply(this,arguments);
+  try{const R=S.run,a=R&&R.actor&&bUnit(R.actor);if(!a||a.side!=="p"||!a.p5)return;
+    const bst=document.querySelector("#modal .bcl .bcb .bst");if(!bst||bst.parentNode.querySelector(".p5bt"))return;
+    const last=bst.parentNode.querySelector(".p4bt")||bst;
+    last.insertAdjacentHTML("afterend",`<div class="p4bt p5bt" title="${esc(P5[a.p5].d)}">${p5Ic(a.p5)}<span>被動：<b>${esc(P5[a.p5].n)}</b></span></div>`)}catch(e){console.error(e)}}}
 /* ===== 進王關換背景的橫移轉場（V241）：覆蓋層，接在 sprite2.js 之後 =====
    對象：有王關背景（bgBoss）而且沒有 trans 的關卡（目前是第五、六關；第四關有 trans，仍播銀白漩渦）。
    效果：仿小鎮換場景的橫移（同樣的 .6 秒與緩動曲線）：舊背景往左滑出、王關背景從右邊滑入，王關敵人跟著從右邊進場，我方留在原地。
