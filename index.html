@@ -587,6 +587,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--g-gold);outline:0;box
 <div id="modal"></div>
 <script src="assets/pack/icons.js"></script>
 <script src="assets/pack/icons15.js"></script><script src="assets/pack/icons16.js"></script>
+<script src="assets/pack/icons17.js"></script>
 <script>
 const IP=p=>(window.ICONPACK&&window.ICONPACK[p])||p;
 "use strict";
@@ -6003,6 +6004,311 @@ const S16_SVG={
       if(u.plus16)x+=T(S16_SVG.PL,["相加",`加號兵倒下時把攻擊力 ${u.plus16} 加給了牠（永久）。`],"+")}
     return base+x}}
 
+/* ===== 第十七關・字母戰爭（abc17）（V369）=====
+   設計見 89（§7 老師決定）；素材在 GitHub 分支 art-s17（本機 Claude Code，commit 19f2c0b）。放在 stage16.js 之後、jail 之前載入。
+   沿用 stage16.js 的：圖集（ENEMYDEF.img 的 row／rows，bUnitHtml／bPort 包裝已通用）、s16Tg／s16Normal／s16Attack／s16Strip、測驗卡 CSS（.q16w／.q16c）。
+   【重要】小怪機制看敵人 key（規則 8）；最後一波有 boss 欄位（規則 14）。
+   【流程】7 波：1～5 隨機字母小怪 → 6 固定 A、I、E、O → 7 Boss「狒狒」（生命 50% 轉「拆線」baboon17p，同一單位換 key）。
+   【小怪】A 盾衛（受單體攻擊 −40%；我方單體攻擊打其他字母時 35% 被 A 擋下）、E 回音法師（魔法後下一回合開始追加 50% 回音）、
+     I 長槍刺客（打生命比例最低者、後排優先，無視 30% 物防；原設計的流血改成這個）、O 圓環牧師（隔一次行動治療生命低於 70% 的友軍 15%＋護盾；倒下時字母小怪全體回復 10%）、
+     U 磁鐵（攻擊後吸走目標一個增益；沒有增益就把目標行動條往後推 20%）、Y 半母音弓手（每次行動後換身分：母音型＝魔法、子音型＝物理）。
+     「母音集結」：同時存活 3 種以上不同母音（A／E／I／O／U）時，字母小怪造成的傷害 +20%。
+   【Boss】一階段：第 1、5、9…次行動出「填母音」題（單一母音）；第 3、7…次「抱抱」（物理 200%，戰士優先，目標行動延後 50%）；其餘「長臂拍擊」。
+     場上字母小怪少於 2 隻時，每 3 次行動召喚 1 隻母音（不占行動）。
+     二階段：第 1、4、7…次出題（母音組合 AI／EE／OA／OO／EA／OU）；第 3、6…次「棉花風暴」（全體物理 180%，命中的人行動延後 25%）；其餘「扯線」。
+     生命首次低於 25% 時「重新縫補」回復 15%（占一次行動，只一次）。
+   【測驗】同第十六關：手動出題等作答（限時 Q17.TIME 秒），自動戰鬥／自動重刷 50% 判定。答對＝Boss 暈眩一次＋全隊傷害 +25%（2 次行動）；答錯／超時＝全體魔法 120%＋行動延後。
+   【掉落】限定傳說「母音項鍊」（飾品，整隊擲一次 2%）：速度 +25、暴擊率 +8%、施放技能時 20% 機率不消耗魔力。神話裝備照 DROP_ST。 */
+const S17={
+  BW:6,BOSS_HP:9000,P2_AT:.5,REPAIR_AT:.25,REPAIR:.15,
+  SLAP:150,HUG:200,HUG_PUSH:.5,PULL:170,STORM:180,STORM_PUSH:.25,QUIZ1:4,QUIZ2:3,SUMMON_EVERY:3,
+  UP:.25,UP_N:2,WRONG_M:120,SLOW:.3,AUTO_P:.5,
+  A_CUT:.4,A_TAUNT:.35,E_M:120,E_ECHO:.5,I_M:140,I_IGN:.3,O_HEAL:.15,O_BELOW:.7,O_SH:.10,O_DEATH:.10,U_M:110,U_PUSH:.2,Y_M:140,RALLY:.2,
+  MPSAVE:.2,DROP_P:.02
+};
+const S17_ID="abc17",S17_MOBS=["a17","e17","i17","o17","u17","y17"],S17_VOW=["a17","e17","i17","o17","u17"];
+const s17isBoss=u=>!!u&&u.side==="e"&&(u.key==="baboon17"||u.key==="baboon17p");
+const S17_ACT=(n,kind,range,mult,o)=>Object.assign({n,kind,range,mult,cost:0,w:1},o||{});
+/* 圖集（本機回報）：小怪格 346×396（內容底邊離格底 8px），Boss 格 379×454；各列內容上緣 → 行動順序縮圖取景 */
+const S17_TOP=[62,37,20,54,8,39];
+const S17_MOB=(row,disp)=>{const ty=Math.max(0,S17_TOP[row]/396-.03);return{src:"assets/enemy/abc17_mob.png",n:8,w:346,h:396,disp,lift:0,fps:6,row,rows:6,ty,tf:Math.min(.72,1-ty)}};
+const S17_BIMG=row=>({src:"assets/enemy/abc17_boss.png",n:8,w:379,h:454,disp:19,lift:0,fps:6,row,rows:2,ty:.01,tf:.6});
+Object.assign(ENEMYDEF,{
+  baboon17:{s17:1,n:"狒狒",role:"戰士",boss:true,col:"#8b5a2b",img:S17_BIMG(0),hp:S17.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:95,mpGain:0,nfx:"grav_slam",
+    acts:[S17_ACT("長臂拍擊","phys","任意單體",S17.SLAP,{fx:"grav_slam"}),
+          S17_ACT("抱抱","phys","任意單體",S17.HUG,{fx:"a17_orbit",big:true}),
+          S17_ACT("母音小測驗","quiz","我方全體",0,{fx:"a17_quiz",big:true})]},
+  baboon17p:{s17:1,n:"狒狒",role:"戰士",boss:true,col:"#6b3a1b",img:S17_BIMG(1),hp:S17.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:95,mpGain:0,nfx:"grav_slam",
+    acts:[S17_ACT("扯線","phys","任意單體",S17.PULL,{fx:"grav_slam"}),
+          S17_ACT("棉花風暴","phys","全體敵人",S17.STORM,{fx:"a17_cotton",big:true}),
+          S17_ACT("母音小測驗","quiz","我方全體",0,{fx:"a17_quiz",big:true})]},
+  a17:{s17:1,s17m:1,n:"字母盾衛 A",role:"戰士",nfx:"grav_slam",col:"#e0a030",img:S17_MOB(0,12),hp:620,mp:100,atk:45,matk:0,def:100,mdef:70,spd:75,mpGain:20,
+    acts:[S17_ACT("盾擊","phys","前排單體",110,{fx:"grav_slam"})]},
+  e17:{s17:1,s17m:1,n:"回音法師 E",role:"巫師",nfx:"crystal_refract",col:"#2d6bd0",img:S17_MOB(1,12),hp:170,mp:100,atk:0,matk:50,def:16,mdef:32,spd:95,mpGain:20,
+    acts:[S17_ACT("回音術","magic","任意單體",S17.E_M,{fx:"a17_echo"})]},
+  i17:{s17:1,s17m:1,n:"長槍刺客 I",role:"刺客",nfx:"plane_cut",col:"#2e7d4f",img:S17_MOB(2,12.5),hp:150,mp:100,atk:58,matk:0,def:15,mdef:18,spd:190,mpGain:20,
+    acts:[S17_ACT("穿刺","phys","任意單體",S17.I_M,{fx:"a17_impale"})]},
+  o17:{s17:1,s17m:1,n:"圓環牧師 O",role:"牧師",nfx:"crystal_refract",col:"#e8c030",img:S17_MOB(3,12),hp:280,mp:100,atk:0,matk:40,def:22,mdef:45,spd:90,mpGain:20,
+    acts:[S17_ACT("環繞治療","heal","我方單體",0,{fx:"a17_orbit"})]},
+  u17:{s17:1,s17m:1,n:"磁鐵 U",role:"乞丐",nfx:"split_burst",col:"#c0392b",img:S17_MOB(4,12.5),hp:260,mp:100,atk:48,matk:0,def:22,mdef:22,spd:120,mpGain:20,
+    acts:[S17_ACT("吸附","phys","任意單體",S17.U_M,{fx:"a17_magnet"})]},
+  y17:{s17:1,s17m:1,n:"半母音弓手 Y",role:"獵人",nfx:"mirror_arrow",col:"#2a9d8f",img:S17_MOB(5,12),hp:180,mp:100,atk:55,matk:55,def:18,mdef:20,spd:105,mpGain:20,
+    acts:[S17_ACT("母音箭","magic","任意單體",S17.Y_M,{fx:"a17_echo"}),S17_ACT("子音箭","phys","任意單體",S17.Y_M,{fx:"mirror_arrow"})]}
+});
+STAGES.push({
+  id:S17_ID,lv:300,scale:{hp:50,atk:500,def:5},mscale:{hp:80,atk:145,def:24},name:"第十七關・字母戰爭",
+  bg:"assets/bg/battle/bg17.jpg",by:74,
+  waveScale:{hp:.16,atk:.12,def:.06},
+  reward:{gold:750,goldStep:150,xp:3720,xpStep:744,bossMult:3},
+  waves:[
+    {t:"fight",pool:["a17","e17","i17","y17"],n:[3,3]},
+    {t:"fight",pool:["a17","o17","u17","y17"],n:[3,3]},
+    {t:"fight",pool:S17_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S17_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S17_MOBS.slice(),n:[4,4]},
+    {t:"fight",pool:["a17","i17","e17","o17"],n:[4,4],fixed:["a17","i17","e17","o17"],pos:[0,1,2,3]},
+    {t:"boss",boss:"baboon17",pool:["baboon17"],n:[1,1],fixed:["baboon17"],pos:[0]}
+  ]
+});
+if(typeof BADGEIMG!=="undefined")BADGEIMG.add(S17_ID);/* 徽章圖 assets/icons/badge/abc17.png（icons17.js） */
+
+/* ---------- 題庫 Q17：填母音（國小三～六年級常見單字；89 §7） ----------
+   W1＝一階段：只有一個母音字母的字，挖掉那個母音，選項從 A E I O U 挑 4 個。
+   W2＝二階段：含母音組合（AI／EE／OA／OO／EA／OU）的字，挖掉那兩個字母，選項從這 6 組挑 4 個。 */
+const Q17={TIME:20,
+  W1:[["cat","貓","🐱"],["dog","狗","🐶"],["pig","豬","🐷"],["bus","公車","🚌"],["sun","太陽","☀️"],["hat","帽子","🎩"],["bed","床","🛏️"],["pen","原子筆","🖊️"],
+      ["fox","狐狸","🦊"],["box","箱子","📦"],["cup","杯子","🥤"],["map","地圖","🗺️"],["bag","袋子","👜"],["red","紅色","🟥"],["ten","十","🔟"],["six","六","6️⃣"],
+      ["fish","魚","🐟"],["duck","鴨子","🦆"],["milk","牛奶","🥛"],["desk","書桌","🪑"],["frog","青蛙","🐸"],["bat","蝙蝠","🦇"],["rat","老鼠","🐀"],["ant","螞蟻","🐜"],
+      ["cap","棒球帽","🧢"],["lip","嘴唇","👄"],["pot","鍋子","🍲"],["hot","熱的","🔥"],["bug","蟲","🐛"],["nut","堅果","🥜"],["jet","噴射機","✈️"],["leg","腿","🦵"],
+      ["bell","鈴","🔔"],["sock","襪子","🧦"],["ship","船","🚢"],["king","國王","🤴"],["ring","戒指","💍"],["drum","鼓","🥁"],["egg","蛋","🥚"],["clock","時鐘","⏰"],
+      ["web","蜘蛛網","🕸️"],["van","廂型車","🚐"],["fan","電扇","🪭"],["hand","手","✋"],["lamp","檯燈","💡"],["gift","禮物","🎁"],["doll","洋娃娃","🪆"],["rock","石頭","🪨"],
+      ["sun","太陽","🌞"],["bus","公車","🚍"],["tent","帳篷","⛺"],["mug","馬克杯","☕"],["log","木頭","🪵"],["crab","螃蟹","🦀"],["bird","鳥","🐦"],["nest","鳥巢","🪺"]],
+  W2:[["rain","雨","🌧️"],["train","火車","🚆"],["snail","蝸牛","🐌"],["mail","信件","✉️"],["tree","樹","🌳"],["bee","蜜蜂","🐝"],["sheep","綿羊","🐑"],["feet","腳","🦶"],
+      ["green","綠色","🟩"],["boat","船","⛵"],["goat","山羊","🐐"],["coat","外套","🧥"],["soap","肥皂","🧼"],["road","道路","🛣️"],["moon","月亮","🌙"],["book","書","📖"],
+      ["food","食物","🍱"],["spoon","湯匙","🥄"],["zoo","動物園","🦁"],["tea","茶","🍵"],["sea","海","🌊"],["leaf","葉子","🍃"],["meat","肉","🥩"],["peach","桃子","🍑"],
+      ["house","房子","🏠"],["mouse","老鼠","🐭"],["cloud","雲","☁️"],["mouth","嘴巴","👄"],["count","數數","🔢"],["queen","皇后","👸"],["seed","種子","🌱"],["toast","吐司","🍞"]],
+  T2:["ai","ee","oa","oo","ea","ou"]};
+const q17p=L=>L[Math.floor(Math.random()*L.length)];
+function q17Shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function q17Make(lvl){
+  for(let k=0;k<20;k++){
+    if(lvl!==2){const [w,zh,em]=q17p(Q17.W1),vs=[...w].map((c,i)=>/[aeiou]/.test(c)?i:-1).filter(i=>i>=0);if(vs.length!==1)continue;
+      const i=vs[0],ans=w[i].toUpperCase(),opts=q17Shuf([ans].concat(q17Shuf("AEIOU".split("").filter(x=>x!==ans)).slice(0,3)));
+      const show=[...w.toUpperCase()].map((c,j)=>j===i?"＿":c).join(" ");
+      return{q:show,em,zh,word:w.toUpperCase(),opts,a:opts.indexOf(ans),ex:`${w.toUpperCase()}（${zh}）：中間的母音是 ${ans}`,lvl:1}}
+    const [w,zh,em]=q17p(Q17.W2),t=Q17.T2.find(x=>w.includes(x));if(!t)continue;
+    const i=w.indexOf(t),ans=t.toUpperCase(),opts=q17Shuf([ans].concat(q17Shuf(Q17.T2.filter(x=>x!==t)).slice(0,3).map(x=>x.toUpperCase())));
+    const show=[...w.toUpperCase()].map((c,j)=>j===i||j===i+1?"＿":c).join(" ");
+    return{q:show,em,zh,word:w.toUpperCase(),opts,a:opts.indexOf(ans),ex:`${w.toUpperCase()}（${zh}）：母音組合是 ${ans}`,lvl:2}}
+  return{q:"C ＿ T",em:"🐱",zh:"貓",word:"CAT",opts:["A","E","I","O"],a:0,ex:"CAT（貓）：中間的母音是 A",lvl}}
+
+/* ---------- 出場：固定陣容（第 6、7 波） ---------- */
+const _s17bSpawn=bSpawn;
+bSpawn=function(){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage),w=g&&g.waves[R.wave];
+  if(!g||g.id!==S17_ID||!w||!w.fixed)return _s17bSpawn.apply(this,arguments);
+  R.units=R.units.filter(u=>u.side==="p");R.s14x=null;
+  w.fixed.forEach((k,i)=>{const u=bUnitE(k,w.pos[i],R.wave,g);if(s17isBoss(u)){u.q17n=0;u.p2n=0}R.units.push(u)});
+  R.units.forEach(u=>{u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null});
+  bLog(`第 ${R.wave+1} 波：${w.fixed.map(k=>ENEMYDEF[k].n).join("、")} 出現了！`);
+  if(w.t==="boss")bLog("一隻巨大的絨毛狒狒從玩具箱裡爬出來，咧開縫線做成的嘴：「來玩拼字遊戲吧！」");
+  if(typeof bApplySeals==="function")bApplySeals()};
+
+/* ---------- 傷害修正 ---------- */
+const s17Rally=()=>{const R=bR();if(!R)return false;const k=new Set(R.units.filter(u=>u.side==="e"&&!u.dead&&S17_VOW.includes(u.key)).map(u=>u.key));return k.size>=3};
+let S17SINGLE=0;
+const _s17bExec=bExec;
+bExec=function(a,fx,range,lm,targets,pre){
+  if(a&&a.side==="p"&&fx&&fx.k==="dmg"&&targets&&targets.length===1&&targets[0].side==="e"&&targets[0].key!=="a17"&&ENEMYDEF[targets[0].key]&&ENEMYDEF[targets[0].key].s17m){
+    const A=bAlive("e").filter(u=>u.key==="a17");
+    if(A.length&&Math.random()<S17.A_TAUNT){const g=A[0];bFx(g,"三角堡壘","sh");bLog(`${g.name} 擋在 ${targets[0].name} 前面！`);targets=[g]}}
+  const old=S17SINGLE;S17SINGLE=targets&&targets.length===1?1:0;
+  try{return _s17bExec.call(this,a,fx,range,lm,targets,pre)}finally{S17SINGLE=old}};
+const _s17bHit=bHit;
+bHit=function(a,t,raw,fx){
+  if(a&&t&&raw>0){
+    if(a.s17up>0)raw*=1+S17.UP;
+    if(a.side==="e"&&ENEMYDEF[a.key]&&ENEMYDEF[a.key].s17m&&s17Rally())raw*=1+S17.RALLY;
+    if(t.key==="a17"&&t.side==="e"&&S17SINGLE)raw*=1-S17.A_CUT}
+  return _s17bHit.apply(this,arguments)};
+const _s17bDeal=bDeal;
+bDeal=function(src,t,d,crit,tag){
+  const r=_s17bDeal.apply(this,arguments);
+  if(t&&t.key==="baboon17"&&t.side==="e"&&!t.dead&&t.hp<=t.hpMax*S17.P2_AT)s17Phase2(t);
+  return r};
+function s17Phase2(t){
+  const d=ENEMYDEF.baboon17p;t.key="baboon17p";t.name=d.n;t.p2n=0;t.s17stun=0;
+  bFx(t,"拆線","dmg");
+  bLog(`${t.name} 的縫線被扯開了！棉花從裂縫冒出來，它變得更兇了（題目變成母音組合）！`)}
+/* 倒下：圓環牧師 O */
+const _s17bDie=bDie;
+bDie=function(t){
+  const was=t.dead;_s17bDie.apply(this,arguments);
+  if(was||!t||t.side!=="e"||t.key!=="o17")return;
+  const L=bAlive("e").filter(u=>ENEMYDEF[u.key]&&ENEMYDEF[u.key].s17m);
+  L.forEach(u=>{const v=Math.max(1,Math.round(bMax(u)*S17.O_DEATH));u.hp=Math.min(bMax(u),u.hp+v);bFx(u,"+"+v,"heal")});
+  if(L.length)bLog(`${t.name} 倒下時放出最後的光環，字母們回復了 ${Math.round(S17.O_DEATH*100)}% 生命！`)};
+const _s17bEnd=bEnd;
+bEnd=function(a){if(a&&a.s17up>0)a.s17up--;if(a&&a.s17slow)a.s17slow=0;return _s17bEnd.apply(this,arguments)};
+const _s17bGo=bGo;
+bGo=function(R){if(R&&R.q17)return;return _s17bGo.apply(this,arguments)};
+
+/* ---------- 敵人行動 ---------- */
+const _s17bEnemyAct=bEnemyAct;
+bEnemyAct=function(a){const d=a&&a.side==="e"&&ENEMYDEF[a.key];if(d&&d.s17)return s17Act(a);return _s17bEnemyAct.apply(this,arguments)};
+function s17Push(t,p){if(t&&!t.dead){t.av+=bSpdAv(t)*p}}
+function s17Echo(a){
+  const e=a.e17echo;a.e17echo=null;if(!e)return;const t=bUnit(e.tid);if(!t||t.dead||!(e.v>0))return;
+  bDeal(a,t,e.v,false);bFx(t,"回音 -"+e.v,"dmg");bLog(`${a.name} 的「回音」再次擊中 ${t.name}，造成 ${e.v} 點傷害！`)}
+function s17Act(a){
+  const R=bR();R.fx=[];a.n=(a.n||0)+1;
+  if(a.boss)return s17Boss(a);
+  const d=ENEMYDEF[a.key];
+  switch(a.key){
+    case"e17":s17Echo(a);
+      return s16Attack(a,d.acts[0],null,(tg,pre)=>{const t=tg[0];if(t){const dealt=Math.max(0,pre[0]-(t.hp+t.sh));if(dealt>0)a.e17echo={tid:t.id,v:Math.max(1,Math.round(dealt*S17.E_ECHO))}}});
+    case"i17":{const P=bAlive("p");if(!P.length){bEnd(a);return}
+      const back=P.filter(u=>u.pos>=2),L=(back.length?back:P).slice().sort((x,y)=>x.hp/bMax(x)-y.hp/bMax(y)),t=L[0];
+      const sd=t.def;t.def=sd*(1-S17.I_IGN);
+      try{return s16Attack(a,d.acts[0],[t])}finally{t.def=sd}}
+    case"o17":{const E=bAlive("e").filter(u=>u.hp<bMax(u)*S17.O_BELOW).sort((x,y)=>x.hp/bMax(x)-y.hp/bMax(y));
+      if(!E.length||a.n%2===0)return s16Normal(a);/* 隔一次行動才治療，只治療生命低於 70% 的友軍（避免多隻 O 互補變成打不完） */
+      const t=E[0],v=Math.max(1,Math.round(bMax(t)*S17.O_HEAL)),sh=Math.round(bMax(t)*S17.O_SH);
+      t.hp=Math.min(bMax(t),t.hp+v);t.sh=(t.sh||0)+sh;t.shN=Math.max(t.shN||0,3);bFx(t,"+"+v,"heal");bFx(t,"護盾 "+sh,"sh");
+      bLog(`${a.name} 的「環繞治療」回復 ${t.name} ${v} 生命，並給予 ${sh} 護盾。`);
+      bAnim(a,"環繞治療",{k:"heal"},"我方單體",[t],"a17_orbit",null);R.res=bSummary(a,"環繞治療",[t]);bEnd(a);return}
+    case"u17":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;const s=s16Strip(t);
+      if(s){bFx(t,"被吸走："+s,"dmg");bLog(`${a.name} 用磁力吸走了 ${t.name} 的「${s}」！`)}
+      else{s17Push(t,S17.U_PUSH);bFx(t,"被吸住","dmg");bLog(`${a.name} 吸住了 ${t.name}，行動延後！`)}}));
+    case"y17":{const v=!a.y17c;a.y17c=v;/* y17c：這次是子音型＝物理 */
+      const act=v?d.acts[1]:d.acts[0];
+      return s16Attack(a,act,null,()=>{if(!a.dead)bFx(a,v?"→母音型":"→子音型","sh")})}
+    case"a17":return s16Attack(a,d.acts[0]);
+  }
+  return s16Normal(a)}
+/* Boss */
+const s17Auto=R=>!!(R&&(R.auto||S.autoRep));
+function s17Summon(a){
+  const R=bR(),g=STAGES.find(x=>x.id===S17_ID),used=new Set(R.units.filter(u=>u.side==="e"&&!u.dead).map(u=>u.pos)),free=[2,3,1,0].filter(p=>!used.has(p));/* 後排優先，避免蓋住大隻的 Boss */
+  if(!free.length)return;const k=q17p(S17_VOW),p=free[0];R.s17n=(R.s17n||0)+1;
+  const u=bUnitE(k,p,R.wave,g);u.id="e"+p+"s"+R.s17n;R.units.push(u);
+  bFx(a,"召喚字母","sh");bLog(`${a.name} 從玩具箱裡丟出了「${ENEMYDEF[k].n}」！`)}
+function s17Boss(a){
+  const R=bR(),d=ENEMYDEF[a.key];
+  if(a.s17stun){a.s17stun=0;bFx(a,"答不出來","dmg");bLog(`${a.name} 拼不出來，愣在原地，這回合無法行動！`);
+    bAnim(a,"答不出來",{k:"buff"},"自己",[a],null,null);R.res=[`${a.name} 被考倒了，這回合無法行動！`];bEnd(a);return}
+  const mobs=bAlive("e").filter(u=>u!==a);
+  if(mobs.length<2&&a.n%S17.SUMMON_EVERY===0)s17Summon(a);
+  if(a.key==="baboon17p"){
+    if(!a.s17rep&&a.hp<=a.hpMax*S17.REPAIR_AT){a.s17rep=1;const v=Math.round(a.hpMax*S17.REPAIR);a.hp=Math.min(a.hpMax,a.hp+v);bFx(a,"+"+v,"heal");
+      bLog(`${a.name} 拿出針線「重新縫補」，回復了 ${v} 生命！`);bAnim(a,"重新縫補",{k:"heal"},"自己",[a],"a17_orbit",null);R.res=[`${a.name} 重新縫補，回復 ${v} 生命！`];bEnd(a);return}
+    a.p2n=(a.p2n||0)+1;const m=(a.p2n-1)%S17.QUIZ2;
+    if(m===0)return s17Quiz(a,2);
+    if(m===S17.QUIZ2-1)return s16Attack(a,d.acts[1],null,tg=>tg.forEach(t=>{if(!t.dead){s17Push(t,S17.STORM_PUSH);bFx(t,"棉花纏身","dmg")}}));
+    return s16Attack(a,d.acts[0])}
+  a.q17n=(a.q17n||0)+1;const m=(a.q17n-1)%S17.QUIZ1;
+  if(m===0)return s17Quiz(a,1);
+  if(m===2){const P=bAlive("p"),w=P.find(u=>u.role==="戰士")||P[Math.floor(Math.random()*P.length)];if(!w){bEnd(a);return}
+    return s16Attack(a,d.acts[1],[w],tg=>tg.forEach(t=>{if(!t.dead){s17Push(t,S17.HUG_PUSH);bFx(t,"被抱住","dmg");bLog(`${a.name} 緊緊抱住了 ${t.name}，${t.name} 的行動延後了！`)}}))}
+  return s16Attack(a,d.acts[0])}
+function s17Quiz(a,lvl){
+  const R=bR();
+  if(s17Auto(R)){const ok=Math.random()<S17.AUTO_P;
+    bLog(`${a.name} 出了「母音小測驗」！自動戰鬥中由系統判定：${ok?"答對":"答錯"}。`);s17Resolve(a,ok,"（自動判定）");bEnd(a);return}
+  const q=q17Make(lvl);R.fx=[];bFx(a,"母音小測驗","sh");
+  R.q17=Object.assign(q,{st:"ask",bid:a.id,t0:Date.now(),dur:Q17.TIME*1000});
+  bLog(`${a.name} 出了「母音小測驗」：${q.em} ${q.q}`);
+  bAnim(a,"母音小測驗",{k:"buff"},"自己",[a],"a17_quiz",{big:true});
+  R.res=[`${a.name} 出了「母音小測驗」！請在 ${Q17.TIME} 秒內作答。`];bEnd(a)}
+function s17Resolve(b,ok,pre){
+  const R=bR();R.fx=[];
+  if(ok){if(b&&!b.dead){b.s17stun=1;bFx(b,"答對了！","heal")}
+    const P=bAlive("p");P.forEach(u=>{u.s17up=S17.UP_N;bFx(u,"答對加分","sh")});
+    bLog(`答對了！狒狒會跳過下一次行動；全隊「答對加分」：造成的傷害 +${Math.round(S17.UP*100)}%（${S17.UP_N} 次行動）。`);
+    if(b)bAnim(b,"答對了！",{k:"buff"},"我方全體",P,"a17_orbit",null);
+    R.res=[`${pre||""}答對了！狒狒下一次行動暫停；全隊造成傷害 +${Math.round(S17.UP*100)}%。`]}
+  else{const P=bAlive("p"),fx={k:"dmg",src:"matk",m:S17.WRONG_M};
+    if(b&&!b.dead&&P.length){bExec(b,fx,"全體敵人",1,P);
+      P.filter(u=>!u.dead).forEach(u=>{u.s17slow=1;u.av+=bSpdAv(u)*S17.SLOW/(1-S17.SLOW);bFx(u,"拼錯了","dmg")});
+      bLog(`答錯了……狒狒拍手大笑，全隊受到傷害，下一次行動延後。`);
+      bAnim(b,"答錯了…",fx,"全體敵人",P,"a17_echo",{big:false});
+      const L=bSummary(b,"拼錯了",P);L[0]=`${pre||""}答錯了…… ${L[0]}`;R.res=L}
+    else R.res=[`${pre||""}答錯了……`]}}
+let _q17T=0;
+function s17Answer(R,i){
+  const Q=R&&R.q17;if(!Q||Q.st!=="ask"||S.run!==R)return;
+  Q.st="show";Q.pick=i;Q.ok=i===Q.a;if(_q17T){clearTimeout(_q17T);_q17T=0}
+  bLog(i<0?`時間到！正確答案是 ${Q.opts[Q.a]}（${Q.word}）。`:Q.ok?`作答：${Q.opts[i]}，正確！`:`作答：${Q.opts[i]}，錯誤。正確答案是 ${Q.opts[Q.a]}（${Q.word}）。`);
+  s17Resolve(bUnit(Q.bid),Q.ok,i<0?"時間到！":"");render()}
+function s17Done(R){if(!R||!R.q17||R.q17.st!=="show")return;if(_q17T){clearTimeout(_q17T);_q17T=0}R.q17=null;bHold(R)}
+
+/* ---------- 掉落：母音項鍊 ---------- */
+const _s17bCheck=bCheck;
+bCheck=function(){
+  const R=bR(),r=_s17bCheck.apply(this,arguments);
+  if(R&&R.phase==="won"&&R.stage===S17_ID&&!R.s17dropped){R.s17dropped=true;
+    const A=bAlive("p");
+    if(A.length&&Math.random()<S17.DROP_P){const u=A[Math.floor(Math.random()*A.length)],s=stu(u.sid);
+      if(s){invAdd(s,"g_vowel17",1);S.dex=S.dex||{};S.dex["g_vowel17"]=1;save();bLog(`✨ ${u.name} 在玩具箱底下找到了傳說裝備「母音項鍊」！`)}}}
+  return r};
+if(typeof GEARDEF!=="undefined"){
+  GEARDEF.vowel17={n:"母音項鍊",slot:"acc",rar:"SSR",ic:"gem",dropOnly:true,fx:{spd:25,crit:.08,mpSave:S17.MPSAVE}};
+  const _s17fxTxt=fxTxt;
+  fxTxt=function(fx){let base=_s17fxTxt(fx);if(!fx.mpSave)return base;
+    let b=base==="無效果"?"":base;if(fx.spd&&!/速度\+\d+(?![\d%])/.test(b))b=`速度+${fx.spd}`+(b?"、"+b:"");
+    return (b?b+"、":"")+`施放技能時 ${Math.round(fx.mpSave*100)}% 機率不消耗魔力`};
+  const _s17bUnitP=bUnitP;
+  bUnitP=function(s,pos){const u=_s17bUnitP.apply(this,arguments);u.mpSave17=equipBonus(s).mpSave||0;return u}}
+{const _s17bCmd=bCmd;bCmd=function(kind,tid,conf){
+  const R=bR(),a=R&&bUnit(R.actor);
+  if(!a||a.side!=="p"||kind==="atk"||!(a.mpSave17>0))return _s17bCmd.apply(this,arguments);
+  const sk=a.sk[+kind],d=sk&&SKILLDEF[sk.skid],cost=d?d.mp:0,m0=a.mp;
+  const r=_s17bCmd.apply(this,arguments);
+  if(cost>0&&a.mp<m0&&Math.random()<a.mpSave17){a.mp=Math.min(a.mpMax,a.mp+cost);bFx(a,"魔力未消耗","sh");bLog(`${a.name} 的「母音項鍊」發光：這次技能沒有消耗魔力！`)}
+  return r}}
+
+/* ===== 畫面：特效圖集、測驗卡、狀態圖示 ===== */
+const S17_FX=["a17_quiz","a17_echo","a17_impale","a17_orbit","a17_magnet","a17_cotton"];
+if(typeof document!=="undefined"&&document.head){
+  const sz={a17_quiz:[13,-14],a17_echo:[12,-6],a17_impale:[13,-6],a17_orbit:[12,-6],a17_magnet:[12,-6],a17_cotton:[16,-6]};
+  let c=S17_FX.map((k,i)=>{const y=(i/5*100).toFixed(3);return `@keyframes a17r${i}{from{background-position:0 ${y}%;opacity:1}90%{opacity:1}to{background-position:100% ${y}%;opacity:0}}.asfx.${k}{background-image:url(assets/fx/abc17_fx.png);background-size:800% 600%;animation-name:a17r${i};image-rendering:pixelated;mix-blend-mode:normal;opacity:0;animation-fill-mode:forwards;top:calc(var(--by,58%) + var(--u)*${sz[k][1]});translate:-50% -50%;width:calc(var(--u)*${sz[k][0]});height:auto;aspect-ratio:400/447}`}).join("");
+  c+=`.bu.s17dz .bbody{filter:grayscale(.5) brightness(.85)}.q17em{font-size:44px;line-height:1.1;text-align:center}.q17w{font-family:"Noto Sans TC",sans-serif;letter-spacing:.12em;font-size:30px;text-align:center;margin:4px 0 10px}`;
+  const st=document.createElement("style");st.textContent=c;document.head.appendChild(st)}
+if(typeof bUnitHtml==="function"){const _s17uh=bUnitHtml;bUnitHtml=function(u){let h=_s17uh.apply(this,arguments);if(s17isBoss(u)&&u.s17stun&&!u.dead)h=h.replace('class="bu ','class="bu s17dz ');return h}}
+if(typeof pBattle==="function"){
+  const _s17pB=pBattle;
+  pBattle=function(){
+    _s17pB.apply(this,arguments);
+    try{const R=S.run,m=$("#modal");if(!R||!m||R.stage!==S17_ID)return;const bb=m.querySelector(".bg-battle");if(!bb)return;
+      const Q=R.q17;if(!Q)return;
+      if(Q.st==="ask"&&s17Auto(R)){const ok=Math.random()<S17.AUTO_P;Q.st="show";if(_q17T){clearTimeout(_q17T);_q17T=0}
+        bLog(`已開啟自動，母音小測驗由系統判定：${ok?"答對":"答錯"}。`);s17Resolve(bUnit(Q.bid),ok,"（自動判定）");R.q17=null;bHold(R);return}
+      const left=Math.max(0,Q.t0+Q.dur-Date.now());
+      if(Q.st==="ask"&&!_q17T)_q17T=setTimeout(()=>{_q17T=0;if(S.run===R&&R.q17===Q&&Q.st==="ask")s17Answer(R,-1)},left+50);
+      if(Q.st==="show"&&!_q17T)_q17T=setTimeout(()=>{_q17T=0;if(S.run===R&&R.q17===Q&&Q.st==="show"){s17Done(R);render()}},15000);
+      const asked=Q.st==="ask",lv=Q.lvl===2?"母音組合":"單一母音";
+      const ob=Q.opts.map((o,i)=>`<button ${asked?`data-act="b-q17" data-i="${i}"`:"disabled"} class="${!asked&&i===Q.a?"ok":!asked&&i===Q.pick?"ng":""}">${esc(o)}</button>`).join("");
+      const res=asked?`<div class="q16t"><i style="animation-duration:${(Q.dur/1000).toFixed(1)}s;animation-delay:-${((Date.now()-Q.t0)/1000).toFixed(2)}s"></i></div><div class="q16m">答對：狒狒暈眩一次＋全隊造成傷害 +${Math.round(S17.UP*100)}%　答錯或超時：全隊受到傷害＋下一次行動延後</div>`
+        :`<div class="q16r ${Q.ok?"ok":"ng"}">${Q.ok?"⭕ 答對了！":Q.pick===-1?"⏰ 時間到！":"❌ 答錯了…"}${Q.ok?"":`　正確答案：${esc(Q.opts[Q.a])}`}</div><div class="q16e">💡 ${esc(Q.ex)}</div><div class="q16go"><button class="btn good" data-act="b-q17go">繼續戰鬥</button></div>`;
+      bb.insertAdjacentHTML("beforeend",`<div class="q16w" role="dialog" aria-modal="true" aria-label="母音小測驗"><div class="q16c"><div class="q16h"><span>🔤 母音小測驗・${lv}</span><span>${asked?`限時 ${Q17.TIME} 秒`:""}</span></div><div class="q17em">${Q.em}</div><div class="q17w">${esc(Q.q)}</div><div class="q16m" style="text-align:center">提示：${esc(Q.zh)}</div><div class="q16o">${ob}</div>${res}</div></div>`)}catch(e){}}}
+{const _s17bA=bAct;bAct=function(a,d){
+  if(a==="b-q17"){const R=bR();if(R&&R.q17)s17Answer(R,+(d&&d.i));return}
+  if(a==="b-q17go"){const R=bR();s17Done(R);return}
+  return _s17bA.apply(this,arguments)}}
+{const _s17bTags=bTags;
+  bTags=function(u){
+    const base=_s17bTags.apply(this,arguments);if(!u||u.dead)return base;
+    let x="";const T=(typeof s15Tag==="function")?s15Tag:(svg,t,txt)=>`<i class="s15tag" title="${esc(t[0])}">${svg}${txt?`<span>${esc(txt)}</span>`:""}</i>`;
+    const SV=typeof S16_SVG!=="undefined"?S16_SVG:{UP:"",X:"",SL:""};
+    if(u.s17up>0)x+=T(SV.UP,["答對加分",`造成的傷害 +${Math.round(S17.UP*100)}%，剩 ${u.s17up} 次行動。`],String(u.s17up));
+    if(u.s17slow)x+=T(SV.SL,["拼錯了",`答錯被扣分：這次的行動延後，行動後解除。`]);
+    if(u.side==="e"){
+      if(u.s17stun)x+=T(SV.X,["被考倒","下一次行動會跳過。"],"暈");
+      if(u.key==="y17")x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#203040" stroke="#7fb8ff" stroke-width="1.4"/><text x="12" y="16.5" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">Y</text></svg>',
+        ["雙重身分",u.y17c?"目前是子音型：下一次攻擊造成魔法傷害後換回母音型。":"目前是母音型：下一次攻擊造成物理傷害後換成子音型。"],u.y17c?"子":"母");
+      if(u.key==="a17")x+=T('<svg viewBox="0 0 24 24"><path d="M12 2 22 21H2z" fill="#e0a030" stroke="#5a3a10" stroke-width="1.4"/></svg>',["三角堡壘",`受到單體攻擊時減傷 ${Math.round(S17.A_CUT*100)}%；我方單體攻擊其他字母時 ${Math.round(S17.A_TAUNT*100)}% 機率被它擋下。`]);
+      if(ENEMYDEF[u.key]&&ENEMYDEF[u.key].s17m&&s17Rally())x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#3a2a10" stroke="#ffd060" stroke-width="1.4"/><path d="M12 5l2 5h5l-4 3 1.5 5L12 15l-4.5 3L9 13 5 10h5z" fill="#ffd060"/></svg>',["母音集結",`場上有 3 種以上不同母音：字母小怪造成的傷害 +${Math.round(S17.RALLY*100)}%。`])}
+    return base+x}}
 /* ---------- jail ---------- */
 const ORE={N:1,R:3,SR:5,SSR:20},FORGE={R:[5,20],SR:[20,100],SSR:[100,500]};
 const oreOf=s=>s.ore||0;
@@ -6355,7 +6661,7 @@ document.addEventListener("keydown",e=>{
    放在 core_act.js 的 load();render(); 之前（migrate 會把新技能補進 S.pool／skillSeed）。
    新機制：易傷（buf t:vuln）、防禦下降（buf t:defdn）、攻擊下降（buf t:atkdn）、冥想、Boss 偷竊（每場每位乞丐只擲一次）。
    包裝：bExec／bHit／bDeal／bEnd／bTags。偷竊在無盡之塔不生效。 */
-const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16"}};
+const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17"}};
 (function(){
   const RC={"普通":"N","稀有":"R","史詩":"SR","傳說":"SSR"},SPT=["增益","減益","控制","特殊"];
   /* [key,名稱,職業,稀有度,類型,耗魔,範圍,效果列,戰鬥效果 SKFX] 效果列：{t,pct?}；有 pct 的升級時加原值 20% */
@@ -7243,7 +7549,7 @@ const bslDur=()=>BSL_MS*(bAnK()||1);
    不顯示機率。滑鼠移上去（觸控裝置點一下）顯示跟背包一樣的裝備數值與效果提示框（gtile 的 data-tip）。
    做法：包 modal，標題是「探險洞窟」且內容有 stagecard 時，依關卡名稱找到該卡片的 <div class="stgo"> 前面插入預覽。
    新增限定掉落的關卡時，在下面 DROPVIEW 加一行（關卡 id：裝備 gid 或 gid 陣列）。 */
-const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"]};
+const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"]};
 /* V273：第十二關（tomb12）的神話裝備不顯示圖示：彩虹框＋淺灰黑液態玻璃神祕格（DROPVIEW 值 "@myth"） */
 (function(){const s=document.createElement("style");s.textContent=`.dropprev .gt.mq{position:relative;border:0;padding:2px;cursor:help;background:linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e);background-size:200% 100%;animation:mqrb 6s linear infinite,mqgl 3.2s ease-in-out infinite}.dropprev .mq i{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:9px;font-style:normal;font-size:20px;font-weight:700;color:rgba(255,255,255,.26);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 5px rgba(0,0,0,.55),inset 0 0 8px rgba(255,255,255,.08);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 0 6px rgba(255,255,255,.25)}.dropprev .mq i::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@keyframes mqrb{0%{background-position:0 0}100%{background-position:100% 0}}@keyframes mqgl{0%,100%{box-shadow:0 0 6px rgba(160,123,255,.35)}50%{box-shadow:0 0 12px rgba(79,195,255,.6)}}@keyframes mqsh{0%{left:-60%}55%,100%{left:130%}}@media (prefers-reduced-motion:reduce){.dropprev .mq,.dropprev .mq i::after{animation:none}}`;document.head.appendChild(s)})();
 (function(){const s=document.createElement("style");const RB="linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e)";s.textContent=`.stagecard .stcnt{display:inline-block;box-sizing:border-box;min-width:66px;text-align:center}.dropprev .gt.mq{width:50px;height:50px;border-radius:11px;box-shadow:0 0 8px rgba(255,190,120,.5)}.dropprev .mq .mqo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:9px;background:linear-gradient(160deg,#2b2540,#171326)}.dropprev .mq .mqf{display:block;width:40px;height:40px;padding:2px;border-radius:8px;background:${RB};background-size:200% 100%;animation:mqrb 6s linear infinite}.dropprev .mq .mqf u{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:6px;text-decoration:none;font-size:18px;font-weight:700;color:rgba(255,255,255,.28);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 4px rgba(0,0,0,.55)}.dropprev .mq .mqf u::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.dropprev .mq .mqf,.dropprev .mq .mqf u::after{animation:none}}`;document.head.appendChild(s)})();
@@ -7276,7 +7582,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
    注意：本檔在 load() 之後才執行，所以自己負責把新裝備補進 S.pool（mythSync，邏輯同 load() 內的 gearSeed 補種）。 */
 (function(){
   if(typeof GEARDEF==="undefined"||typeof GEARSET==="undefined"||typeof S==="undefined")return;
-  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16"],LV=200;
+  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17"],LV=200;
 
   /* ---------- ①稀有度 ---------- */
   if(!RAR.includes(MY))RAR.push(MY);   /* 抽卡的 weighted 迴圈用各自的權重表，沒有 MYTH 的權重，不會抽到；圖鑑排序靠 RAR.indexOf，所以要加進來 */
