@@ -1055,7 +1055,7 @@ function migrate(){
   S.pool.forEach(p=>{const d=p.skid&&SKILLDEF[p.skid];if(d){p.name=d.n;p.rar=d.rar;p.type="skill"}});
   S.pool=S.pool.filter(p=>!p.skid||SKILLDEF[p.skid]);
   S.pool=S.pool.filter(p=>p.type!=="gear"||GEARDEF[p.gid]||p.rar==="MYTH");/* V266：神話裝備定義在 myth.js（load 之後才載入），讀檔時不可清掉 */
-  S.students.forEach(s=>{s.inv=(s.inv||[]).filter(i=>S.pool.some(p=>p.id===i.pid));s.skLv=s.skLv||{};s.badges=s.badges||{};s.skills=(Array.isArray(s.skills)?s.skills:[]).concat([null,null,null]).slice(0,SK_SLOTS).map(x=>x&&s.inv.some(i=>i.pid===x)?x:null);for(const k in s.equip)if(!S.pool.some(p=>p.id===s.equip[k]))delete s.equip[k]});
+  S.students.forEach(s=>{s.inv=(s.inv||[]).filter(i=>S.pool.some(p=>p.id===i.pid));s.skLv=s.skLv||{};s.badges=s.badges||{};s.skills=(Array.isArray(s.skills)?s.skills:[]).concat([null,null,null,null]).slice(0,skN(s)).map(x=>x&&s.inv.some(i=>i.pid===x)?x:null);for(const k in s.equip)if(!S.pool.some(p=>p.id===s.equip[k]))delete s.equip[k]});
   S.tasks.forEach(k=>{if(typeof k.xp!=="number")k.xp=k.d>0?k.d*50:0});
   delete S.cfg.xpPer;if(S.cfg.hwCoin===undefined)S.cfg.hwCoin=100;if(S.cfg.capDay===undefined)S.cfg.capDay=1;if(S.cfg.memDay===undefined)S.cfg.memDay=0;
   S.ver=4;
@@ -1070,9 +1070,9 @@ function save(){
 }
 const stu=id=>S.students.find(s=>s.id===id);
 const PAWN={N:5,R:25,SR:40,SSR:55};
-const MAXLV=300,PTS_PER_LV=5,PROMO_LV=30;
+const MAXLV=500,PTS_PER_LV=5,PROMO_LV=30;
 /* V295：等級上限 300。200 級以內公式不變；201 級起乘上 10^((Lv-200)/50)（Lv.250 約 ×10、Lv.299 約 ×96） */
-const xpToNextLevel=lv=>{const b=Math.ceil(65+0.35*lv+0.0025*lv**2);return lv>200?Math.ceil(b*Math.pow(10,(lv-200)/50)):b};
+const xpToNextLevel=lv=>{const b=Math.ceil(65+0.35*lv+0.0025*lv**2);return lv>300?Math.ceil(39500*Math.pow(2.5,(lv-300)/50)):lv>200?Math.ceil(b*Math.pow(10,(lv-200)/50)):b};
 /* 以下數值為暫定，之後可依戰鬥設計調整 */
 /* ===== 角色養成 v2.0（唯一有效數值規格）===== */
 const ELBL={hp:"生命",mp:"魔力",spd:"速度",atk:"物理攻擊",matk:"魔法攻擊",def:"物理防禦",mdef:"魔法防禦",crit:"暴擊率（百分點）"};
@@ -1309,7 +1309,7 @@ function promoBlock(s){
 const STIC={"hp": "<path d=\"M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.800-8 11-8 11z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M7.500 9.500a2 2 0 0 1 2-1.500\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.600\" stroke-linecap=\"round\"/>", "mp": "<path d=\"M12 3c3 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-6.500 6-11z\" fill=\"currentColor\"/>", "atk": "<path d=\"M19 3l2 2-9 9-3 1 1-3 9-9z\" fill=\"currentColor\"/><path d=\"M8 14l-4 4 2 2 4-4M3 21l2-2\" stroke=\"currentColor\" stroke-width=\"2.200\" fill=\"none\" stroke-linecap=\"round\"/>", "matk": "<path d=\"M12 2l2.600 6.400L21 9l-5 4.300L17.500 20 12 16.500 6.500 20 8 13.300 3 9l6.400-.6z\" fill=\"currentColor\"/>", "def": "<path d=\"M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.200\" stroke-linejoin=\"round\"/><path d=\"M12 7v10M7.500 10.500h9\" stroke=\"currentColor\" stroke-width=\"1.800\" stroke-linecap=\"round\"/>", "mdef": "<path d=\"M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.200\" stroke-linejoin=\"round\"/><path d=\"M12 7.500a4.500 4.500 0 1 0 4.500 4.500M12 10.500a1.500 1.500 0 1 0 1.500 1.500\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.800\" stroke-linecap=\"round\"/>", "spd": "<path d=\"M4 16c4 0 5-3 8-3s3 2.500 6 2.500c1.500 0 2.500.8 2.500 2.500H4z\" fill=\"currentColor\"/><path d=\"M3 9h7M5 12h4M6 6h6\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>", "crit": "<path d=\"M13 2L5 13h6l-1 9 9-12h-6z\" fill=\"currentColor\"/>", "cdmg": "<path d=\"M12 2l2 6 6-2-3.500 5.500L22 15l-6.500.5L14 22l-2-6-2 6-1.500-6.500L2 15l5.500-3.500L4 6l6 2z\" fill=\"currentColor\"/>", "av": "<circle cx=\"12\" cy=\"13\" r=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.200\"/><path d=\"M12 8v5l3 2M9 2.500h6\" stroke=\"currentColor\" stroke-width=\"2.200\" fill=\"none\" stroke-linecap=\"round\"/>"};
 const stIcon=k=>`<svg class="sti" viewBox="0 0 24 24" aria-hidden="true">${STIC[k]||""}</svg>`;
 const stRow=(k,lab,val,ex)=>`<div class="str">${stIcon(k)}<span class="stl">${lab}</span><b>${val}</b>${ex||""}</div>`;
-function statBlock(s){const st=calcStats(s);return `<div class="stats">${Object.keys(STATN).map(k=>stRow(k,STATN[k],fmtSt(k,st[k]))).join("")}${stRow("crit","暴擊率",Math.round(st.crit*10000)/100+"%"+(st.crit>CRIT_MAX?"（有效 100%）":""))}${stRow("cdmg","暴擊傷害",Math.round(st.critDmg*100)+"%")}${stRow("av","行動值 AV",Math.round(st.av*100)/100)}</div>`}
+function statBlock(s){const st=calcStats(s);return `<div class="stats">${Object.keys(STATN).map(k=>stRow(k,STATN[k],fmtSt(k,st[k]))).join("")}${stRow("crit","暴擊率",Math.round(st.crit*10000)/100+"%"+(st.crit>CRIT_MAX?`（有效 100%，超出部分轉為暴擊傷害 +${Math.round(critOvf(st.crit)*100)}%）`:""))}${stRow("cdmg","暴擊傷害",Math.round(st.critDmg*100)+"%")}${stRow("av","行動值 AV",Math.round(st.av*100)/100)}</div>`}
 function abilView(s,title,tabs,head){
   const a=ui.alloc||(ui.alloc={str:0,int:0,agi:0,luk:0}),used=a.str+a.int+a.agi+a.luk,left=(s.pts||0)-used;
   const rows=Object.keys(ABIL).map(k=>{const m=ABIL[k],eff=Object.keys(ELBL).filter(x=>m[x]).map(x=>`${ELBL[x]} +${m[x]}`).join("、");
@@ -1336,9 +1336,9 @@ function pInn(){
       ?`<tr><td style="width:56px">${SLOT[k]}</td><td style="width:80px;text-align:center">${gtile(p,s)}</td><td style="text-align:left"><b>${esc(p.name)}</b><div class="muted">${fxTxt(d.fx)}</div>${d.req?`<div class="fxl" style="text-align:left" data-tip="${esc(tipHtml(d,s))}">${reqMiss(s,d).length?`<span style="color:#b33;font-size:12px">未達條件，效果暫停</span> `:""}<span class="muted">ⓘ 穿戴限制</span></div>`:""}</td><td style="width:70px;text-align:right"><button class="btn sm alt" data-act="uneq" data-slot="${k}">卸下</button></td></tr>`
       :`<tr><td style="width:56px">${SLOT[k]}</td><td colspan="3"><span class="muted">未裝備</span></td></tr>`}).join("");
     const list=S.pool.filter(p=>p.type==="gear"&&invCount(s,p.id)>0).map(p=>{const on=eq[p.slot]===p.id,n=invCount(s,p.id),d=GEARDEF[p.gid],miss=reqMiss(s,d).length;return gtile(p,s,{n,eq:on,cls:(on?"eqd ":"")+(miss&&!on?"dis":""),act:on?` data-act="uneq" data-slot="${p.slot}"`:miss?"":` data-act="eq" data-pid="${p.id}"`})}).join("");
-    const sks=Array.from({length:SK_SLOTS},(_,i)=>{const id=(s.skills||[])[i];return id&&S.pool.some(x=>x.id===id)&&invCount(s,id)>0?id:null});
-    const skSlots=Array.from({length:SK_SLOTS},(_,i)=>{const p=sks[i]&&S.pool.find(x=>x.id===sks[i]);return p?`<div class="gcell skw">${gtile(p,s,{eq:1,cls:"eqd",lv:skLv(s,p.id)})}<button class="btn sm alt" data-act="sk-uneq" data-i="${i}">卸下</button></div>`:`<div class="gcell skw"><div class="gt empty"><span class="muted">空</span></div><span class="muted" style="font-size:12px">技能 ${i+1}</span></div>`}).join("");
-    const skList=S.pool.filter(p=>p.type==="skill"&&invCount(s,p.id)>0).map(p=>({p,miss:(SKILLDEF[p.skid]?reqMiss(s,SKILLDEF[p.skid]):[]).length})).sort((a,b)=>(a.miss>0)-(b.miss>0)).map(({p,miss})=>{const n=invCount(s,p.id),lv=skLv(s,p.id),on=sks.includes(p.id),full=!on&&sks.filter(Boolean).length>=SK_SLOTS;
+    const sks=Array.from({length:skN(s)},(_,i)=>{const id=(s.skills||[])[i];return id&&S.pool.some(x=>x.id===id)&&invCount(s,id)>0?id:null});
+    const skSlots=Array.from({length:skN(s)},(_,i)=>{const p=sks[i]&&S.pool.find(x=>x.id===sks[i]);return p?`<div class="gcell skw">${gtile(p,s,{eq:1,cls:"eqd",lv:skLv(s,p.id)})}<button class="btn sm alt" data-act="sk-uneq" data-i="${i}">卸下</button></div>`:`<div class="gcell skw"><div class="gt empty"><span class="muted">空</span></div><span class="muted" style="font-size:12px">技能 ${i+1}</span></div>`}).join("");
+    const skList=S.pool.filter(p=>p.type==="skill"&&invCount(s,p.id)>0).map(p=>({p,miss:(SKILLDEF[p.skid]?reqMiss(s,SKILLDEF[p.skid]):[]).length})).sort((a,b)=>(a.miss>0)-(b.miss>0)).map(({p,miss})=>{const n=invCount(s,p.id),lv=skLv(s,p.id),on=sks.includes(p.id),full=!on&&sks.filter(Boolean).length>=skN(s);
       return `<div class="gcell skw">${gtile(p,s,{n,lv,eq:on,cls:on?"eqd":miss?"dis":""})}${on?`<button class="btn sm alt" data-act="sk-uneq" data-i="${sks.indexOf(p.id)}">卸下</button>`:`<button class="btn sm" data-act="sk-eq" data-pid="${p.id}" ${miss||full?"disabled":""}>${miss?"職業不符":full?"欄位已滿":"裝上"}</button>`}${lv<SK_MAXLV&&n>=2?`<button class="btn sm" data-act="sk-up" data-pid="${p.id}" title="消耗 1 張同技能卡">升級</button>`:""}</div>`}).join("");
     modal(title,`${tabs}${head}<h3>目前裝備</h3><table class="tbl" style="table-layout:auto">${slots}</table><h3>背包裡的裝備</h3><p class="muted" style="margin:0 0 6px">滑鼠移到裝備上看詳細資訊；點一下穿上或換上，點已穿戴的卸下。灰色代表條件不符。</p><p style="margin:0 0 8px"><button class="btn good" data-act="autoeq">自動裝備</button>${ui.msg?` <b>${esc(ui.msg)}</b>`:""}</p>${list?`<div class="gtg">${list}</div>`:'<p class="muted">背包裡還沒有裝備。到市集街的鐵匠鋪抽卡或鍛造取得。</p>'}<h3>目前技能</h3><div class="gtg">${skSlots}</div><h3>背包裡的技能</h3><p class="muted" style="margin:0 0 6px">滑鼠移到技能上看詳細資訊（觸控裝置點一下）。</p>${skList?`<div class="gtg" style="align-items:flex-start;gap:14px 16px">${skList}</div>`:'<p class="muted">背包裡還沒有技能。到市集街的許願池抽卡取得。</p>'}<p style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn good" data-act="inn-shop">前往鐵匠鋪</button></p>`);
     return;
@@ -1353,7 +1353,7 @@ function pInn(){
   if(ui.chg){const to=ui.chg.to;
     chg=`<div class="warnbox"><b>變更職業</b><div class="grid" style="margin-top:8px">${Object.keys(CLASSES).filter(k=>k!==s.cls).map(k=>`<button class="chip" data-act="chg-pick" data-c="${k}" aria-pressed="${to===k}">${sprite(Object.assign({},s,{cls:k}),3)}<b>${k}</b></button>`).join("")}</div>
     ${to?`<p><b>警告：</b>變更為「${to}」會讓等級、經驗、能力點與進階全部重置為 Lv.1，並扣除手續費 ${fee} 金幣。你現在是 Lv.${level(s)}，有 ${s.tokens} 金幣。</p>${s.tokens<fee?`<p><b>金幣不夠，還差 ${fee-s.tokens}。</b></p>`:""}<div class="row"><button class="btn bad" data-act="chg-ok" ${s.tokens<fee?"disabled":""}>確定變更（-${fee} 金幣）</button><button class="btn alt" data-act="chg-cancel">取消</button></div>`:`<p class="muted">先選一個新職業。</p><button class="btn alt" data-act="chg-cancel">取消</button>`}</div>`}
-  modal(title,`${tabs}${ui.msg?`<p><b>${esc(ui.msg)}</b></p>`:""}${head}${statBlock(s)}${promoBlock(s)}<h3>技能欄</h3><div class="skcg3">${Array.from({length:SK_SLOTS},(_,i)=>{const q=(s.skills||[])[i],p=q&&S.pool.find(x=>x.id===q),d=p&&SKILLDEF[p.skid];if(!p)return `<div class="skc"><div class="gt empty"><span class="muted">空</span></div><b class="skn muted">技能 ${i+1}</b><div class="skd"><span class="muted">尚未裝備</span></div></div>`;const L=d?skLines(p,s):[];return `<div class="skc">${gtile(p,s,{lv:skLv(s,p.id)})}<b class="skn">${esc(p.name)}</b><div class="skd">${d?`<div class="ty">${esc(L[0])}・${esc(L[1])}</div>${L.slice(2).map(x=>`<div>${esc(x)}</div>`).join("")}`:`<div>${esc(p.desc||"")}</div>`}</div></div>`}).join("")}</div><div class="muted" style="margin-top:4px">圖鑑 ${owned}/${S.pool.length}</div>${chg}
+  modal(title,`${tabs}${ui.msg?`<p><b>${esc(ui.msg)}</b></p>`:""}${head}${statBlock(s)}${promoBlock(s)}<h3>技能欄</h3><div class="skcg3${skN(s)>3?" sk4":""}">${Array.from({length:skN(s)},(_,i)=>{const q=(s.skills||[])[i],p=q&&S.pool.find(x=>x.id===q),d=p&&SKILLDEF[p.skid];if(!p)return `<div class="skc"><div class="gt empty"><span class="muted">空</span></div><b class="skn muted">技能 ${i+1}</b><div class="skd"><span class="muted">尚未裝備</span></div></div>`;const L=d?skLines(p,s):[];return `<div class="skc">${gtile(p,s,{lv:skLv(s,p.id)})}<b class="skn">${esc(p.name)}</b><div class="skd">${d?`<div class="ty">${esc(L[0])}・${esc(L[1])}</div>${L.slice(2).map(x=>`<div>${esc(x)}</div>`).join("")}`:`<div>${esc(p.desc||"")}</div>`}</div></div>`}).join("")}</div><div class="muted" style="margin-top:4px">圖鑑 ${owned}/${S.pool.length}</div>${chg}
    ${col}<h3>最近紀錄</h3><div class="log">${lg}</div>`);
 }
 /* ---------- bank ---------- */
@@ -2198,6 +2198,32 @@ function tierFix(s){if(!s)return;let t=flagTier(s);if(t===4&&s.tier>4){let k=s.t
   return _ca(a,d)}}
 if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s,L){const r=_bs(s,L);tierFix(s);return r}}
 {const _rg=resetGrowth;resetGrowth=function(s){const r=_rg.apply(this,arguments);if(s)s.tier=0;return r}}
+/* ===== 等級上限 500 第二步 lv500.js（V362）：接在 tiers.js 之後 =====
+   設計見 86_等級上限500設計.md。這個檔案做四件事（另有線上文字取代，見 tools/build_v362.py）：
+   ①第 5 階（Lv.300 大升階）資料 PB5，加進 TIERS；條件 Lv.300、16 枚徽章、無盡之塔 180 層。立繪與被動沿用四階（之後另做）。
+   ②第 4 個技能欄：skN(s)＝Lv.300 以上 4 格，否則 SK_SLOTS（3）。core 的 migrate、旅店技能欄、裝備技能動作改成呼叫 skN(s)（文字取代）。
+     調整等級工具降到 300 以下時，第 4 格的技能卸下。
+   ③暴擊溢出：暴擊率超過 100% 的部分，以 1:1 轉成暴擊傷害（CRIT_OVF＝轉換比例），轉出的暴擊傷害最多 +100%（CRIT_OVF_MAX）。
+     包 calcStats（只改 critDmg；戰鬥中暴擊增益造成的溢出不轉）。
+   ④MAXLV 300→500、xpToNextLevel 300 級以後每 50 級 ×2.5：在 core 段文字取代（MAXLV 是 const）。 */
+const PB5={
+ 戰士:{n:"不滅戰皇",hp:1.15,atk:1.05,matk:0,spd:.25,def:1.70,mdef:.95},
+ 巫師:{n:"萬象真理者",hp:.95,atk:0,matk:1.40,spd:.35,def:.50,mdef:1.70},
+ 牧師:{n:"天啟聖座",hp:1.40,atk:0,matk:.95,spd:.30,def:1.15,mdef:1.15},
+ 獵人:{n:"星界獵神",hp:.85,atk:1.20,matk:0,spd:.50,def:.70,mdef:.70},
+ 刺客:{n:"虛無之影",hp:.85,atk:1.20,matk:.70,spd:.60,def:.30,mdef:.30},
+ 乞丐:{n:"眾生之王",hp:.85,atk:0,matk:0,spd:1.20,def:.70,mdef:.70}};
+const PROMO_LV5=300,PROMO_STAGES5=16,PROMO_TOWER5=180;
+TIERS[5]={b:PB5,lv:PROMO_LV5,stages:PROMO_STAGES5,tower:PROMO_TOWER5};
+/* ② 技能欄數 */
+const SK4_LV=300;
+function skN(s){return s&&level(s)>=SK4_LV?4:SK_SLOTS}
+if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s,L){const r=_bs(s,L);if(s&&Array.isArray(s.skills))s.skills=s.skills.slice(0,skN(s));return r}}
+{const st=document.createElement("style");st.textContent=".skcg3.sk4{grid-template-columns:repeat(4,1fr)}@media (max-width:640px){.skcg3.sk4{grid-template-columns:repeat(2,1fr)}}";document.head.appendChild(st)}
+/* ③ 暴擊溢出轉暴擊傷害 */
+const CRIT_OVF=1,CRIT_OVF_MAX=1;
+const critOvf=c=>Math.min(CRIT_OVF_MAX,Math.max(0,(c||0)-CRIT_MAX)*CRIT_OVF);
+{const _cs=calcStats;calcStats=function(s){const r=_cs.apply(this,arguments);if(r&&r.crit>CRIT_MAX)r.critDmg+=critOvf(r.crit);return r}}
 
 /* ===== 第六關・稠密狹縫（slit6）=====
    資料（ENEMYDEF、STAGES）＋ 機制覆蓋層。放在 promo.js 之後載入，改寫（包一層）既有的戰鬥函式：
@@ -6193,7 +6219,7 @@ function act(a,d){
     case"eq":{const s=stu(ui.sid),p=S.pool.find(x=>x.id===d.pid);if(s&&p&&p.type==="gear"&&invCount(s,p.id)>0&&!reqMiss(s,GEARDEF[p.gid]).length){s.equip=s.equip||{};s.equip[p.slot]=p.id}break}
   case"autoeq":{const s=stu(ui.sid);if(s){const n=autoEquip(s);ui.msg=n?`自動裝備完成，更換了 ${n} 件。`:"目前已是最佳配置，沒有需要更換的裝備。"}break}
   case"uneq":{const s=stu(ui.sid);if(s.equip)delete s.equip[d.slot];break}
-  case"sk-eq":{const s=stu(ui.sid),p=S.pool.find(x=>x.id===d.pid),k=p&&SKILLDEF[p.skid];if(!s||!k||invCount(s,p.id)<1||reqMiss(s,k).length)break;s.skills=s.skills||[];while(s.skills.length<SK_SLOTS)s.skills.push(null);if(s.skills.includes(p.id))break;s.skills=s.skills.map(x=>x&&S.pool.some(q=>q.id===x)&&invCount(s,x)>0?x:null);let i=s.skills.findIndex(x=>!x);if(i<0||i>=SK_SLOTS)break;s.skills[i]=p.id;break}
+  case"sk-eq":{const s=stu(ui.sid),p=S.pool.find(x=>x.id===d.pid),k=p&&SKILLDEF[p.skid];if(!s||!k||invCount(s,p.id)<1||reqMiss(s,k).length)break;s.skills=s.skills||[];while(s.skills.length<skN(s))s.skills.push(null);if(s.skills.includes(p.id))break;s.skills=s.skills.map(x=>x&&S.pool.some(q=>q.id===x)&&invCount(s,x)>0?x:null);let i=s.skills.findIndex(x=>!x);if(i<0||i>=skN(s))break;s.skills[i]=p.id;break}
   case"sk-uneq":{const s=stu(ui.sid);if(s&&s.skills&&s.skills[+d.i]!==undefined)s.skills[+d.i]=null;break}
   case"sk-up":{const s=stu(ui.sid),p=S.pool.find(x=>x.id===d.pid);if(!s||!p||!p.skid)break;const lv=skLv(s,p.id);if(lv>=SK_MAXLV||invCount(s,p.id)<2)break;invTake(s,p.id,1);s.skLv=s.skLv||{};s.skLv[p.id]=lv+1;addLog(`${s.name} 的技能「${p.name}」升到 Lv.${lv+1}`);break}
   case"resetsetup":{if(need()!=="teacher")break;if(ui.cf!=="rs"+d.id){ui.cf="rs"+d.id;break}ui.cf=null;const s=stu(d.id);s.ready=false;s.cls=null;addLog(`${s.name} 的髮色與職業被老師重設`);ui.msg=`${s.name} 可重新選髮色與職業。`;break}
