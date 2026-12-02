@@ -8163,8 +8163,8 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
 <script>
 /* V295 背景音樂：依畫面自動切換（主畫面／無盡之塔大廳／塔戰鬥／各關卡戰鬥），淡入淡出，右下角按鈕調音量 */
 (function(){
-  const DIR="assets/audio/",TRK={main:"bgm_main.mp3",lobby:"bgm_lobby.mp3",tower:"bgm_tower.mp3",s12:"bgm_s12.mp3",s11:"bgm_s11.mp3",s8:"bgm_s8.mp3",s7:"bgm_s7.mp3",s13:"bgm_s13.mp3",s13h:"bgm_s13h.mp3",s1:"bgm_s1.mp3",s6:"bgm_s6.mp3",s5:"bgm_s5.mp3",s4:"bgm_s4.mp3",s3:"bgm_s3.mp3",s10:"bgm_s10.mp3",s9:"bgm_s9.mp3",s2:"bgm_s2.mp3",s14:"bgm_s14.mp3",s15:"bgm_s15.mp3",s16:"bgm_s16.mp3"};
-  const STG={tomb12:"s12",thought11:"s11",moon8:"s8",academy7:"s7",seaguard13:"s13",cave1:"s1",slit6:"s6",mind5:"s5",ash4:"s4",flame3:"s3",ierap10:"s10",ghost9:"s9",swamp2:"s2",lunch14:"s14",chess15:"s15",math16:"s16"};/* 還沒有曲子的關卡（1~6、9、10）戰鬥時不播 */
+  const DIR="assets/audio/",TRK={main:"bgm_main.mp3",lobby:"bgm_lobby.mp3",tower:"bgm_tower.mp3",s12:"bgm_s12.mp3",s11:"bgm_s11.mp3",s8:"bgm_s8.mp3",s7:"bgm_s7.mp3",s13:"bgm_s13.mp3",s13h:"bgm_s13h.mp3",s1:"bgm_s1.mp3",s6:"bgm_s6.mp3",s5:"bgm_s5.mp3",s4:"bgm_s4.mp3",s3:"bgm_s3.mp3",s10:"bgm_s10.mp3",s9:"bgm_s9.mp3",s2:"bgm_s2.mp3",s14:"bgm_s14.mp3",s15:"bgm_s15.mp3",s16:"bgm_s16.mp3",s17:"bgm_s17.mp3"};
+  const STG={tomb12:"s12",thought11:"s11",moon8:"s8",academy7:"s7",seaguard13:"s13",cave1:"s1",slit6:"s6",mind5:"s5",ash4:"s4",flame3:"s3",ierap10:"s10",ghost9:"s9",swamp2:"s2",lunch14:"s14",chess15:"s15",math16:"s16",abc17:"s17"};/* 還沒有曲子的關卡（1~6、9、10）戰鬥時不播 */
   const LV=[0,.15,.3,.5,.8],ICON=["🔇","🔈","🔉","🔊","📢"];
   let lv=2;try{const v=localStorage.getItem("bgmLv");if(v!==null&&LV[+v]!==undefined)lv=+v}catch(e){}
   const pl={};/* key -> {a,g,t} */
