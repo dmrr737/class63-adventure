@@ -2203,7 +2203,7 @@ if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s,L){const
    ①第 5 階（Lv.300 大升階）資料 PB5，加進 TIERS；條件 Lv.300、16 枚徽章、無盡之塔 180 層。立繪與被動沿用四階（之後另做）。
    ②第 4 個技能欄：skN(s)＝Lv.300 以上 4 格，否則 SK_SLOTS（3）。core 的 migrate、旅店技能欄、裝備技能動作改成呼叫 skN(s)（文字取代）。
      調整等級工具降到 300 以下時，第 4 格的技能卸下。
-   ③暴擊溢出：暴擊率超過 100% 的部分，以 1:1 轉成暴擊傷害（CRIT_OVF＝轉換比例），轉出的暴擊傷害最多 +100%（CRIT_OVF_MAX）。
+   ③暴擊溢出：暴擊率超過 100% 的部分，每 1% 轉成 0.5% 暴擊傷害（CRIT_OVF＝轉換比例，V367 由 1 改 0.5），轉出的暴擊傷害最多 +100%（CRIT_OVF_MAX）。
      包 calcStats（只改 critDmg；戰鬥中暴擊增益造成的溢出不轉）。
    ④MAXLV 300→500、xpToNextLevel 300 級以後每 50 級 ×2.5：在 core 段文字取代（MAXLV 是 const）。 */
 const PB5={
@@ -2221,7 +2221,7 @@ function skN(s){return s&&level(s)>=SK4_LV?4:SK_SLOTS}
 if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s,L){const r=_bs(s,L);if(s&&Array.isArray(s.skills))s.skills=s.skills.slice(0,skN(s));return r}}
 {const st=document.createElement("style");st.textContent=".skcg3.sk4{grid-template-columns:repeat(4,1fr)}@media (max-width:640px){.skcg3.sk4{grid-template-columns:repeat(2,1fr)}}";document.head.appendChild(st)}
 /* ③ 暴擊溢出轉暴擊傷害 */
-const CRIT_OVF=1,CRIT_OVF_MAX=1;
+const CRIT_OVF=.5,CRIT_OVF_MAX=1;
 const critOvf=c=>Math.min(CRIT_OVF_MAX,Math.max(0,(c||0)-CRIT_MAX)*CRIT_OVF);
 {const _cs=calcStats;calcStats=function(s){const r=_cs.apply(this,arguments);if(r&&r.crit>CRIT_MAX)r.critDmg+=critOvf(r.crit);return r}}
 
