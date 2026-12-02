@@ -1086,7 +1086,7 @@ const STATN={hp:"生命",mp:"魔力",spd:"速度",atk:"物理攻擊",matk:"魔�
 const CB={戰士:{hp:.20,atk:.20,matk:0,spd:.05,def:.50,mdef:0.1},巫師:{hp:.15,atk:0,matk:.25,spd:.10,def:-.20,mdef:0.5},牧師:{hp:.30,atk:0,matk:.15,spd:.05,def:.20,mdef:0.5},獵人:{hp:.10,atk:.15,matk:0,spd:.15,def:0,mdef:0},刺客:{hp:.05,atk:.10,matk:.10,spd:.20,def:-.20,mdef:-0.2},乞丐:{hp:-.25,atk:0,matk:0,spd:.50,def:-.30,mdef:-0.3}};
 const PB={戰士:{n:"將軍",hp:.30,atk:.35,matk:0,spd:.15,def:.80,mdef:0.2},巫師:{n:"魔導士",hp:.25,atk:0,matk:.55,spd:.20,def:-.10,mdef:0.8},牧師:{n:"主教",hp:.45,atk:0,matk:.25,spd:.10,def:.35,mdef:0.8},獵人:{n:"神射手",hp:.20,atk:.25,matk:0,spd:.30,def:.10,mdef:0.1},刺客:{n:"殺手",hp:.10,atk:.20,matk:.20,spd:.35,def:-.10,mdef:-0.1},乞丐:{n:"角頭",hp:.10,atk:0,matk:0,spd:.70,def:-.20,mdef:-0.2}};
 const pctTxt=b=>Object.keys(STATN).filter(k=>b[k]).map(k=>`總${STATN[k]}${b[k]>0?"+":""}${Math.round(b[k]*100)}%`).join("、");
-const roleName=s=>s.promoted4&&PB4[s.cls]?PB4[s.cls].n:s.promoted3&&PB3[s.cls]?PB3[s.cls].n:s.promoted2&&PB2[s.cls]?PB2[s.cls].n:s.promoted&&PB[s.cls]?PB[s.cls].n:s.cls;
+const roleName=s=>{for(let t=promoTier(s);t>=1;t--){const b=TIERS[t]&&TIERS[t].b[s.cls];if(b)return b.n}return s.cls};
 const level=s=>Math.max(1,Math.min(MAXLV,s.lv||1));
 function equipBonus(s){const o={hp:0,mp:0,spd:0,atk:0,matk:0,def:0,mdef:0,hpP:0,mpP:0,spdP:0,crit:0,critD:0,critX:1,atkPerSpd:0,fundM:0,healM:0},sc={};
   Object.values(s.equip||{}).forEach(id=>{const p=S.pool.find(x=>x.id===id),d=p&&GEARDEF[p.gid];if(d&&!reqMiss(s,d).length){for(const k in d.fx)o[k]=(o[k]||0)+d.fx[k];if(d.set)sc[d.set]=(sc[d.set]||0)+1}});
@@ -1095,7 +1095,7 @@ function equipBonus(s){const o={hp:0,mp:0,spd:0,atk:0,matk:0,def:0,mdef:0,hpP:0,
 function setCount(s,k){let n=0;Object.values((s&&s.equip)||{}).forEach(id=>{const p=S.pool.find(x=>x.id===id),d=p&&GEARDEF[p.gid];if(d&&d.set===k&&!reqMiss(s,d).length)n++});return n}
 function calcStats(s){
   const base=getBaseStats(level(s)),at=getAttributeBonuses(s.ab),eb=equipBonus(s);
-  const job=((s.promoted4&&PB4[s.cls])||(s.promoted3&&PB3[s.cls])||(s.promoted2&&PB2[s.cls])||(s.promoted?PB[s.cls]:CB[s.cls]))||{};           /* 升階後完全取代初階倍率 */
+  const job=jobOf(s);           /* 升階後完全取代初階倍率 */
   const pre=k=>base[k]+(at[k]||0)+(eb[k]||0);                /* 基礎＋能力點＋裝備固定加成 */
   const spd=pre("spd")*(1+(job.spd||0)+eb.spdP);
   return{hp:Math.floor(pre("hp")*(1+(job.hp||0)+eb.hpP)),mp:Math.floor(pre("mp")*(1+eb.mpP)),
@@ -2042,7 +2042,7 @@ function promoReq(s,t){
   if(t.tower)r.push([`無盡之塔 ${t.tower} 層（目前 ${promoTower(s)} 層）`,promoTower(s)>=t.tower]);
   return r}
 const promoOk=(s,t)=>promoReq(s,t).every(x=>x[1]);
-const curBonus=s=>(s.promoted4&&PB4[s.cls])||(s.promoted3&&PB3[s.cls])||(s.promoted2&&PB2[s.cls])||(s.promoted&&PB[s.cls])||CB[s.cls]||{};
+const curBonus=s=>jobOf(s);
 promoBlock=function(s){
   const nx=promoNext(s);if(!PB[s.cls])return"";
   const cur=`<p class="muted">${esc(roleName(s))}加成：${pctTxt(curBonus(s))}</p>`;
@@ -2155,6 +2155,49 @@ const PROMO_LV4=250,PROMO_STAGES4=15,PROMO_TOWER4=150;
   return _ca(a,d)}}
 /* 調整等級工具：低於 250 級取消四階 */
 if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s,L){const r=_bs(s,L);if(L<PROMO_LV4&&s.promoted4)s.promoted4=false;return r}}
+/* ===== 通用升階表 tiers.js（V361）：接在 promo4.js 之後 =====
+   目的：以後加第 5 階以上（Lv.300、350、400、450、500…）只要在 TIERS 加一行，不必再改 roleName／calcStats／curBonus／resetGrowth。
+   - TIERS[n]＝第 n 階：b＝各職業加成（含名稱 n），lv／stages（徽章數）／tower（塔層數）＝升階條件。第 0 階＝初階 CB。
+   - 第 1～4 階仍以舊旗標 promoted／promoted2／promoted3／promoted4 為準（舊存檔、舊程式不用改）；
+     第 5 階以上記在 s.tier（同時 promoted～promoted4 都保持 true，所以四階立繪、四階被動照常生效，直到有新的覆蓋）。
+   - promoTier(s)：目前階數。jobOf(s)：目前職業加成（該階沒有這個職業就往下一階找）。
+   - roleName、calcStats（core 與 myth.js 潛能兩處）、curBonus 已改成呼叫 jobOf／promoTier（線上文字取代，見 05 的 V361 紀錄）。
+   - 第 5 階以上的授階教堂流程（promoNext／promoReq／cv-promo）與調整等級工具由這裡統一處理；第 1～4 階沿用原本的 promo*.js。 */
+const TIERS=[
+ {b:CB},
+ {b:PB,lv:PROMO_LV,stages:PROMO_STAGES1,tower:0},
+ {b:PB2,lv:PROMO_LV2,stages:PROMO_STAGES2,tower:PROMO_TOWER2},
+ {b:PB3,lv:PROMO_LV3,stages:PROMO_STAGES3,tower:PROMO_TOWER3},
+ {b:PB4,lv:PROMO_LV4,stages:PROMO_STAGES4,tower:PROMO_TOWER4}
+ /* 第 5 階起在這裡加，例如：{b:{戰士:{n:"…",hp:…},…},lv:300,stages:17,tower:200} */
+];
+function flagTier(s){return !s?0:s.promoted4?4:s.promoted3?3:s.promoted2?2:s.promoted?1:0}
+function promoTier(s){const t=flagTier(s);return t===4&&s.tier>4&&TIERS[s.tier]?s.tier:t}
+function jobOf(s){if(!s)return{};for(let t=promoTier(s);t>=0;t--){const b=TIERS[t]&&TIERS[t].b[s.cls];if(b)return b}return{}}
+function setTier(s,n){s.tier=n;s.promoted=n>=1;s.promoted2=n>=2;s.promoted3=n>=3;s.promoted4=n>=4}
+/* 第 5 階以上：等級低於該階門檻就往下退（調整等級工具用） */
+function tierFix(s){if(!s)return;let t=flagTier(s);if(t===4&&s.tier>4){let k=s.tier;while(k>4&&!(TIERS[k]&&level(s)>=TIERS[k].lv))k--;t=k}s.tier=t}
+{const _pn=promoNext;promoNext=function(s){
+  const n=_pn(s);if(n)return n;
+  const t=promoTier(s),T=TIERS[t+1];
+  if(s&&t>=4&&T&&T.b[s.cls])return{tier:t+1,n:T.b[s.cls].n,b:T.b[s.cls],lv:T.lv,stages:T.stages,tower:T.tower};
+  return null}}
+{const _pr=promoReq;promoReq=function(s,t){
+  if(!(t.tier>4))return _pr(s,t);
+  const n=promoStages(s);
+  return[[`等級 Lv.${t.lv}（目前 Lv.${level(s)}）`,level(s)>=t.lv],
+    [`獲得至少 ${t.stages} 枚徽章（目前 ${n} 枚）`,n>=t.stages],
+    [`通過無盡之塔 ${t.tower} 層（目前 ${promoTower(s)} 層）`,promoTower(s)>=t.tower]]}}
+{const _ca=cvAct;cvAct=function(a,d){
+  if(a==="cv-promo"){const s=stu(ui.sid),nx=promoNext(s);
+    if(s&&nx&&nx.tier>4){
+      if(!promoOk(s,nx))return;
+      const key="promo"+nx.tier;if(ui.cf!==key){ui.cf=key;ui.msg="";return}
+      ui.cf=null;const from=roleName(s);setTier(s,nx.tier);
+      addLog(`${s.name} 在授階教堂進階了職業：${from} → ${nx.n}`);ui.msg=`進階成功！你現在是「${nx.n}」。`;return}}
+  return _ca(a,d)}}
+if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s,L){const r=_bs(s,L);tierFix(s);return r}}
+{const _rg=resetGrowth;resetGrowth=function(s){const r=_rg.apply(this,arguments);if(s)s.tier=0;return r}}
 
 /* ===== 第六關・稠密狹縫（slit6）=====
    資料（ENEMYDEF、STAGES）＋ 機制覆蓋層。放在 promo.js 之後載入，改寫（包一層）既有的戰鬥函式：
@@ -7276,7 +7319,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
   {const _cs=calcStats;calcStats=function(s){
     const r=_cs.apply(this,arguments),eb=equipBonus(s);
     if(eb.pAtk||eb.pMatk||eb.pDef||eb.pMdef){
-      const job=((s.promoted4&&PB4[s.cls])||(s.promoted3&&PB3[s.cls])||(s.promoted2&&PB2[s.cls])||(s.promoted?PB[s.cls]:CB[s.cls]))||{};
+      const job=jobOf(s);
       const f=(k,pk)=>{if(eb[pk])r[k]=Math.floor(r[k]*(1+(job[k]||0)+eb[pk])/(1+(job[k]||0)))};
       f("atk","pAtk");f("matk","pMatk");f("def","pDef");f("mdef","pMdef")}
     return r}}
