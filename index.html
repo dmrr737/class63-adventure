@@ -6968,6 +6968,33 @@ const sp4On=s=>!!s&&/4$/.test(STU.key(s));
   const c=Object.assign({},s,{promoted:true,promoted2:true,promoted3:true,promoted4:true});if(!sp4On(c))return;
   const h=[...document.querySelectorAll("#modal .pb h3")].find(e=>e.textContent.indexOf("進階成")===0);if(!h)return;
   h.insertAdjacentHTML("afterend",`<div class="row" style="align-items:flex-end;gap:70px;margin:80px 0 16px;padding-left:70px">${sprite(c,6)}<span class="muted" style="padding-bottom:6px">進階成「${esc(nx.n)}」後的造型</span></div>`)}}
+/* ===== 五階（Lv.300，promoTier≥5）立繪（V364）：覆蓋層，接在 sprite4.js 之後 =====
+   新圖：assets/char/{w,g,p,h,a,b}{m,f}5.png＋頭髮遮罩 …5m.png（tools/mk_char5.py 產生）。每張 8 格橫條，每格 168×192。
+   做法同 sprite4.js：.stu 外框（72×110）不變，圖畫在裡面的 .sp5i，放大 Z 倍，往左、往上超出外框；整個循環最低點（BOT）落在外框底緣下 LOW 像素處、水平置中（fx）；
+   fy（髮色遮罩最高點 +21）給行動順序縮圖用。身體大小與四階相同（mk_char5 以四階 ×2.6 的參考圖縮回），翅膀與特效比較大。
+   牧師、戰士的遮罩只含頭髮。五階時 promoted4 仍為 true，sprite4.js 先把鍵換成 xx4，這裡再換成 xx5。 */
+const SPR5={FW:168,FH:192,Z:1.3,LOW:12,BOT:189,PAD:22,fx:84,fy:{"wm":102,"wf":103,"gm":99,"gf":104,"pm":105,"pf":90,"hm":92,"hf":88,"am":81,"af":88,"bm":97,"bf":96}};
+Object.keys(SPR5.fy).forEach(g=>{STU.src[g+"5"]=`assets/char/${g}5.png`;STU.src[g+"5m"]=`assets/char/${g}5m.png`;STU.orig[g+"5"]="銀白"});
+{const _k=STU.key;STU.key=function(s){const g=_k.call(this,s);return s&&typeof promoTier==="function"&&promoTier(s)>=5&&this.src[g.slice(0,2)+"5"]?g.slice(0,2)+"5":g}}
+const sp5On=s=>!!s&&/5$/.test(STU.key(s));
+{const st=document.createElement("style");st.textContent=`.stu.stu5{position:relative;animation:none;background:none;overflow:visible;margin-top:calc(var(--k)*${SPR5.PAD}px)}
+.stu5>.sp5i{display:block;position:absolute;left:calc(var(--k)*-${SPR5.FW*SPR5.Z/2-36}px);top:var(--t5);width:calc(var(--k)*${SPR5.FW*SPR5.Z}px);height:calc(var(--k)*${SPR5.FH*SPR5.Z}px);background-repeat:no-repeat;background-size:calc(var(--k)*${SPR5.FW*SPR5.Z*8}px) calc(var(--k)*${SPR5.FH*SPR5.Z}px);animation:stuf5 1.2s steps(8) infinite;pointer-events:none}
+@keyframes stuf5{from{background-position:0 0}to{background-position:calc(var(--k)*-${SPR5.FW*SPR5.Z*8}px) 0}}`;document.head.appendChild(st)}
+{const _sp=sprite;sprite=function(s,px){const h=_sp(s,px);if(!sp5On(s))return h;
+  const top=`calc(var(--k)*${-(SPR5.BOT*SPR5.Z-110-SPR5.LOW).toFixed(1)}px)`;
+  const bg=h.match(/background-image:url\(([^)]*)\);/),dl=h.match(/animation-delay:[^"]*/);
+  return h.replace('class="stu"','class="stu stu5"').replace(bg?bg[0]:"\u0000","").replace("></i>",`><i class="sp5i" style="--t5:${top};${bg?`background-image:url(${bg[1]});`:""}${dl?dl[0]:""}"></i></i>`)}}
+/* 行動順序縮圖：頭放大 Z 倍後對準臉 */
+{const _bp=bPort;bPort=function(u,sq){const h=_bp(u,sq),s=u&&u.side==="p"&&stu(u.sid);if(!sp5On(s))return h;
+  const Z=SPR5.Z,fy=(SPR5.fy[STU.key(s).slice(0,2)]||95)*Z,fx=SPR5.fx*Z,W=SPR5.FW*8*Z,H=SPR5.FH*Z,v=n=>`calc(var(--tw)*${n.toFixed(3)})`;
+  const css=sq?`background-size:${v(W/96)} ${v(H/96)};background-position:${v(-(fx-42)/96)} ${v(-(fy-40)/96)}`:`background-size:${v(W/155)} ${v(H/155)};background-position:${v(-(fx-73)/155)} ${v(-(fy-34)/155)}`;
+  return h.replace(/background-size:[^"]*/,css)}}
+/* 授階教堂：下一階是五階時顯示五階造型預覽 */
+{const _pc=pChapel;pChapel=function(){_pc();
+  const s=ui.sid&&stu(ui.sid),nx=s&&s.ready&&promoNext(s);if(!nx||nx.tier!==5)return;
+  const c=Object.assign({},s,{promoted:true,promoted2:true,promoted3:true,promoted4:true,tier:5});if(!sp5On(c))return;
+  const h=[...document.querySelectorAll("#modal .pb h3")].find(e=>e.textContent.indexOf("進階成")===0);if(!h)return;
+  h.insertAdjacentHTML("afterend",`<div class="row" style="align-items:flex-end;gap:70px;margin:80px 0 16px;padding-left:70px">${sprite(c,6)}<span class="muted" style="padding-bottom:6px">進階成「${esc(nx.n)}」後的造型</span></div>`)}}
 /* ===== 四階（Lv.250，s.promoted4）被動技能（V341）：覆蓋層，接在 sprite4.js 之後 =====
    升到四階後永久生效（不必裝備、不必強化）。顯示在：授階教堂升階頁（進階成 X 後獲得）、旅店角色頁（promoBlock 後面）、
    戰鬥左下角行動者資訊欄。圖示：assets/icons/passive/p4_{w,g,p,h,a,b}.png（還沒有圖時用各職業色的暫代方塊）。
