@@ -6671,6 +6671,55 @@ const BG={CAP:.5};
   const _bgEnd=bEnd;
   bEnd=function(a){if(a&&a.side==="e"&&a.boss)a.dlyAcc=0;return _bgEnd.apply(this,arguments)};
 })();
+/* ===== V360 一百抽 gacha100.js：覆蓋層，放在 bossguard.js 之後、load();render(); 之前 =====
+   老師要求：鐵匠鋪（裝備）與許願池（技能）的抽卡加「一百抽」，每次 900 金幣。
+   價格＝單抽金幣 S.cfg.gacha × G100.MUL（預設單抽 10 → 900，與十連抽「×9」同一個折扣比例；老師在管理頁改單抽價時跟著變）。
+   做法：①包 gachaView：在「十連抽」按鈕後插入「一百抽」按鈕、說明文字加上一百抽價格；結果超過 10 張時改成同名合併顯示（×N）＋各稀有度張數。
+         ②包 act：攔 data-act="draw" data-n="100"，流程與原本 draw 相同（扣金幣、weighted 抽、入包、圖鑑、開箱動畫、紀錄）。 */
+const G100={N:100,MUL:90};
+(function(){
+  const cost=()=>Math.round(S.cfg.gacha*G100.MUL);
+  const kindOf=()=>ui.tab==="shop-skill"?"skill":"gear";
+  const _gv=gachaView;
+  gachaView=function(kind){
+    _gv.apply(this,arguments);
+    try{
+      const m=$("#modal"),s=stu(ui.sid);if(!m||!s)return;
+      const b10=m.querySelector('[data-act="draw"][data-n="10"]');if(!b10)return;
+      const c=cost(),empty=!S.pool.some(p=>kind==="skill"?p.type==="skill":p.type!=="skill");
+      b10.insertAdjacentHTML("afterend",`<button class="btn" data-act="draw" data-n="100" ${s.tokens<c||empty?"disabled":""}>一百抽（${c}）</button>`);
+      const p=[...m.querySelectorAll(".gpanel p.muted")].find(e=>e.textContent.includes("十連抽"));
+      if(p)p.innerHTML=p.innerHTML.replace(/(十連抽 \d+)(.*?)。/,`$1$2，一百抽 ${c}$2。`);
+      /* 一百抽結果：同名合併 */
+      const R=ui.result;if(!R||R.length<=10||ui.chest)return;
+      const g=m.querySelector(".gpanel .gtg");if(!g)return;
+      const sk=kind==="skill",grp=[],idx={};
+      R.forEach(x=>{if(!x)return;if(idx[x.id]===undefined){idx[x.id]=grp.length;grp.push({p:x,n:0})}grp[idx[x.id]].n++});
+      const cnt={};R.forEach(x=>{if(x)cnt[x.rar]=(cnt[x.rar]||0)+1});
+      const sum=RAR.slice().reverse().filter(r=>cnt[r]).map(r=>`<span class="rar ${r}">${RNAME[r]}</span> ×${cnt[r]}`).join("　");
+      g.outerHTML=`<p class="g100s" style="margin:10px 0 0">${R.length} 抽結果：${sum}</p><div class="gtg" style="margin-top:6px">${grp.map(({p,n},i)=>{const dl=`animation-delay:${Math.min(i*.04,1.2).toFixed(2)}s`;
+        return (!sk&&GEARDEF[p.gid])||(sk&&SKILLDEF[p.skid])?gtile(p,s,{cls:"reveal",n}).replace('class="gt ',`style="${dl}" class="gt `)
+          :`<div class="card ${p.rar} reveal" style="${dl}">${p.rar==="SSR"?SPK:""}${pic(p,6)}<span class="nm">${esc(p.name)}${n>1?` ×${n}`:""}</span><span class="rar ${p.rar}">${RNAME[p.rar]}</span></div>`}).join("")}</div>`;
+    }catch(e){console.warn("[gacha100]",e)}
+  };
+  const _a=act;
+  act=function(a,d){
+    if(a==="draw"&&d&&+d.n===G100.N){
+      const s=stu(ui.sid),n=G100.N,c=cost(),kd=kindOf();
+      if(!s){render();return}
+      if(!S.pool.some(p=>kd==="skill"?p.type==="skill":p.type!=="skill")){ui.msg="獎池目前是空的。";render();return}
+      if(s.tokens<c){ui.msg=`金幣不夠：一百抽要 ${c} 金幣，目前 ${s.tokens}。`;render();return}
+      s.tokens-=c;const got=[];
+      for(let i=0;i<n;i++){const p=weighted(kd);if(!p)continue;got.push(p);const e=s.inv.find(x=>x.pid===p.id);e?e.n++:s.inv.push({pid:p.id,n:1})}
+      S.dex=S.dex||{};got.forEach(p=>{S.dex[p.id]=1});
+      got.sort((x,y)=>RAR.indexOf(y.rar)-RAR.indexOf(x.rar));ui.result=got;
+      if(got.length){const id=Date.now();ui.chest={rar:got[0].rar,id};setTimeout(()=>{if(ui.chest&&ui.chest.id===id){ui.chest=null;render()}},CHEST_MS)}
+      const nS=got.filter(p=>p.rar==="SSR").length;
+      addLog(`${s.name} 抽卡 ${n} 次（一百抽，${c} 金幣）：${got.slice(0,3).map(p=>p.name).join("、")}…${nS?`（傳說 ${nS} 張）`:""}`);
+      ui.msg=nS?`傳說等級 ×${nS}！`:"";save();render();return}
+    return _a(a,d)};
+  window.GACHA100={cost};
+})();
 load();render();
 
 /* ===== 平衡修正（V237）：覆蓋層，接在 core_act.js 之後（最後載入） =====
