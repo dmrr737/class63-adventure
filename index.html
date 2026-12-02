@@ -7134,6 +7134,49 @@ function p5Apply(R){
     const bst=document.querySelector("#modal .bcl .bcb .bst");if(!bst||bst.parentNode.querySelector(".p5bt"))return;
     const last=bst.parentNode.querySelector(".p4bt")||bst;
     last.insertAdjacentHTML("afterend",`<div class="p4bt p5bt" title="${esc(P5[a.p5].d)}">${p5Ic(a.p5)}<span>被動：<b>${esc(P5[a.p5].n)}</b></span></div>`)}catch(e){console.error(e)}}}
+/* ===== 測試角色改成「完全培養」（V365）：覆蓋層，接在 passive5.js 之後 =====
+   老師在管理頁按「新增／重新建立測試角色」時，12 位測試角色（六職業各男女）直接是完全培養的狀態：
+   ①等級 MAXLV（500）、升到最高階（TIERS 最後一階，目前第 5 階）；能力點全部分配（次要屬性照 TESTCH，其餘加主屬性；乞丐全加幸運）。
+   ②全部徽章（badgeStages）、無盡之塔最佳 TMAX.tower 層（towerBest／twBest）。
+   ③技能：TESTCH 的 3 個＋第 4 格自動挑一個（尚未選、該職業專屬優先、稀有度最高）；全部 SK_MAXLV 級（之後技能上限提高會跟著變）。
+   ④神話裝備：該職業 6 件全套、★12（STAR_MAX）、神話潛能（第 4 階，3 條詞條隨機），全部穿上。原本的傳說套裝不再給。
+   只包在管理頁的按鈕（cvAct "cv-testchars"）上；程式或測試腳本直接呼叫 testCharsMake() 時仍是原本的 Lv.100 版本。 */
+const TMAX={tower:200};
+function testMaxUp(s){
+  const c=TESTCH.find(x=>x.cls===s.cls)||{ab:{}},L=MAXLV,tot=(L-1)*PTS_PER_LV;
+  s.lv=L;s.exp=0;setTier(s,TIERS.length-1);s.ready=true;
+  const main={戰士:"str",巫師:"int",牧師:"int",獵人:"agi",刺客:"agi",乞丐:"luk"}[s.cls]||"str";
+  const ab={str:0,int:0,agi:0,luk:0};let used=0;for(const k in c.ab)if(k!==main){ab[k]=c.ab[k];used+=c.ab[k]}
+  ab[main]=tot-used;s.ab=ab;s.pts=0;
+  s.badges={};badgeStages().forEach(st=>s.badges[st.id]=1);s.towerBest=TMAX.tower;s.twBest=TMAX.tower;
+  /* 技能：第 4 格 */
+  const have=new Set((s.skills||[]).filter(Boolean).map(id=>(S.pool.find(p=>p.id===id)||{}).skid));
+  const R=["SSR","SR","R","N"],own=p=>{const q=SKILLDEF[p.skid].req;return q&&q.cls&&q.cls.includes(s.cls)?1:0};
+  const cand=S.pool.filter(p=>p.type==="skill"&&SKILLDEF[p.skid]&&!have.has(p.skid)&&!reqMiss(s,SKILLDEF[p.skid]).length&&!(typeof balDrop==="function"&&balDrop(p)))
+    .sort((a,b)=>own(b)-own(a)||R.indexOf(a.rar)-R.indexOf(b.rar));
+  s.skills=(s.skills||[]).slice(0,3);while(s.skills.length<3)s.skills.push(null);
+  if(skN(s)>3){const p=cand[0];if(p){invAdd(s,p.id,1);S.dex[p.id]=1;s.skills[3]=p.id}else s.skills[3]=null}
+  s.skLv=s.skLv||{};s.skills.filter(Boolean).forEach(id=>s.skLv[id]=SK_MAXLV);
+  /* 神話裝備：先卸下並拿掉原本的傳說套裝 */
+  Object.values(s.equip||{}).forEach(id=>{if(invCount(s,id)>0)invTake(s,id,invCount(s,id))});s.equip={};
+  if(typeof MYTH!=="undefined"){
+    MYTH.gids().filter(k=>GEARDEF[k].req.cls.includes(s.cls)).forEach(k=>{
+      const id=MYTH.new(s,k,12),p=S.pool.find(x=>x.id===id);if(!p)return;
+      p.aff={t:4,l:[0,1,2].map(()=>MYTH.potRollOne(4,p.slot))};s.equip[p.slot]=id})}
+  return s}
+{const _ca=cvAct;cvAct=function(a,d){
+  if(a!=="cv-testchars")return _ca.apply(this,arguments);
+  const before=S.students.filter(s=>s.test).map(s=>s.id).join();
+  /* 舊測試角色的神話裝備是獨立實例（S.pool 的 m:…），重建時一併清掉，避免越積越多 */
+  const oldM=new Set();S.students.filter(s=>s.test).forEach(s=>(s.inv||[]).forEach(e=>{if(typeof e.pid==="string"&&e.pid.startsWith("m:"))oldM.add(e.pid)}));
+  const r=_ca.apply(this,arguments);
+  const T=S.students.filter(s=>s.test);
+  if(T.length&&T.map(s=>s.id).join()!==before){S.pool=S.pool.filter(p=>!oldM.has(p.id));T.forEach(testMaxUp);
+    ui.msg=`已建立 ${T.length} 位完全培養的測試角色（Lv.${MAXLV}、第 ${TIERS.length-1} 階、神話裝備 ★12 全套），到旅店或探險洞窟就能看到。`;
+    addLog(`老師把測試角色設為完全培養（Lv.${MAXLV}、神話裝備 ★12）`);try{save()}catch(e){}}
+  return r}}
+{const _ah=adminHtml;adminHtml=function(){return _ah().replace(/一次建立 12 位測試角色（六個職業各男、女一位）：[^<]*/,
+  m=>`一次建立 12 位測試角色（六個職業各男、女一位），直接是完全培養的狀態：Lv.${MAXLV}、升到第 ${TIERS.length-1} 階、能力點全部分配、全部徽章、無盡之塔 ${TMAX.tower} 層、4 個技能全部 Lv.${SK_MAXLV}、該職業神話裝備 6 件全套 ★12 並有神話潛能。${(m.match(/目前已有 \d+ 位[^<]*/)||[""])[0]}`)}}
 /* ===== 進王關換背景的橫移轉場（V241）：覆蓋層，接在 sprite2.js 之後 =====
    對象：有王關背景（bgBoss）而且沒有 trans 的關卡（目前是第五、六關；第四關有 trans，仍播銀白漩渦）。
    效果：仿小鎮換場景的橫移（同樣的 .6 秒與緩動曲線）：舊背景往左滑出、王關背景從右邊滑入，王關敵人跟著從右邊進場，我方留在原地。
