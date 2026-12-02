@@ -6995,6 +6995,15 @@ const sp5On=s=>!!s&&/5$/.test(STU.key(s));
   const c=Object.assign({},s,{promoted:true,promoted2:true,promoted3:true,promoted4:true,tier:5});if(!sp5On(c))return;
   const h=[...document.querySelectorAll("#modal .pb h3")].find(e=>e.textContent.indexOf("進階成")===0);if(!h)return;
   h.insertAdjacentHTML("afterend",`<div class="row" style="align-items:flex-end;gap:70px;margin:80px 0 16px;padding-left:70px">${sprite(c,6)}<span class="muted" style="padding-bottom:6px">進階成「${esc(nx.n)}」後的造型</span></div>`)}}
+/* V366：戰鬥中五階立繪再放大到 ZB 倍（以腳底為中心用 transform 放大，旅店、教堂不變），名字移到整張圖上方不被擋住。
+   CT＝各張立繪內容的最高點（格內 y）；名字一律用 NT（多數立繪的最高點）計算往上移多少，讓整排名字對齊，少數特別高的特效尖端會在名字後面。 */
+SPR5.ZB=1.55;SPR5.NT=20;SPR5.CT={wm:47,wf:46,gm:60,gf:43,pm:34,pf:19,hm:34,hf:26,am:5,af:23,bm:20,bf:13};
+{const st=document.createElement("style");st.textContent=`.bu.t5 .sp5i{transform:scale(${(SPR5.ZB/SPR5.Z).toFixed(4)});transform-origin:50% ${(SPR5.BOT/SPR5.FH*100).toFixed(2)}%}
+.bu.t5 .bname{position:relative;z-index:6}`;document.head.appendChild(st)}
+{const _bu=bUnitHtml;bUnitHtml=function(u,R,tgt){const h=_bu.apply(this,arguments),s=u&&u.side==="p"&&stu(u.sid);if(!sp5On(s)||typeof h!=="string")return h;
+  const km=h.match(/--k:([\d.]+)/),k=km?+km[1]:1;
+  const d=Math.max(0,Math.round(k*(SPR5.PAD+(SPR5.BOT-SPR5.NT)*SPR5.ZB-110-SPR5.LOW)+4));
+  return h.replace(/class="bu /,'class="bu t5 ').replace('<span class="bname">',`<span class="bname" style="top:-${d}px">`)}}
 /* ===== 四階（Lv.250，s.promoted4）被動技能（V341）：覆蓋層，接在 sprite4.js 之後 =====
    升到四階後永久生效（不必裝備、不必強化）。顯示在：授階教堂升階頁（進階成 X 後獲得）、旅店角色頁（promoBlock 後面）、
    戰鬥左下角行動者資訊欄。圖示：assets/icons/passive/p4_{w,g,p,h,a,b}.png（還沒有圖時用各職業色的暫代方塊）。
