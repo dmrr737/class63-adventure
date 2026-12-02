@@ -5481,7 +5481,7 @@ const s15Tag=(svg,title,txt)=>`<i class="s15tag" data-tip="${esc(`<div class='mt
    【圖集（V358 新）】ENEMYDEF.img 可加 row／rows：一張圖放多隻敵人（每列一隻、每列 n 格）。bUnitHtml／bPort 的包裝會讀 row 改 background-position-y；
      其他關卡沒有 rows 欄位，行為不變。特效圖集同理：.asfx.m16_* 用 background-size 800% 600% 加每列一組 keyframes。
    【流程】7 波：1～5 隨機小怪 → 6 固定「四則運算」→ 7 Boss「數學考卷本」單獨出場（生命 50% 轉「訂正模式」exam16p，同一單位換 key）。
-   【隨堂測驗】Boss 一階段每第 4 次行動、二階段每 3 次行動的第 3 次出題（基礎題／應用題，四選一、限時 Q16.TIME 秒）。
+   【隨堂測驗】（V359 改）Boss 一階段第 1、5、9…次行動、二階段第 1、4、7…次行動出題（基礎題／應用題，四選一、限時 Q16.TIME 秒），保證每次打 Boss 至少遇到 2 題。
      手動：戰鬥暫停等作答（bGo 被擋住），答完顯示正解與算式，按「繼續」才往下。自動戰鬥或自動重刷中：不跳題，50% 判定（83b）。
      答對：Boss 暈眩（跳過下一次行動）＋全隊「答對加分」造成傷害 +25%（各自 2 次行動）。答錯／超時：Boss 對全隊魔法 120%＋「訂正中」（下一次行動延後，等同速度 −30%）。
    【交卷倒數】二階段開始倒數 10（Boss 自己的行動，暈眩那次不算），歸零時「收卷」全體魔法 300%，再重新倒數。
@@ -5769,12 +5769,14 @@ function s16Boss(a){
   if(a.key==="exam16p"){
     a.cd16=(a.cd16==null?S16.CD:a.cd16)-1;
     if(a.cd16<=0){a.cd16=S16.CD;bLog(`「交卷時間到！」${a.name} 收走了所有考卷！`);return s16Attack(a,d.acts[3])}
-    a.p2n=(a.p2n||0)+1;
-    if(a.p2n%S16.QUIZ2===0)return s16Quiz(a,2);
-    if(a.p2n%S16.QUIZ2===2)return s16Attack(a,d.acts[1]);
+    /* V359：二階段第 1 次行動一定出題，之後每 QUIZ2 次一題（測驗 → 紅筆圈錯 → 翻頁風暴 → 測驗…） */
+    a.p2n=(a.p2n||0)+1;const m2=(a.p2n-1)%S16.QUIZ2;
+    if(m2===0)return s16Quiz(a,2);
+    if(m2===S16.QUIZ2-1)return s16Attack(a,d.acts[1]);
     return s16Attack(a,d.acts[0])}
+  /* V359：Boss 出場後第 1 次行動一定出題，之後每 QUIZ1 次一題（第 1、5、9…次） */
   a.q16n=(a.q16n||0)+1;
-  if(a.q16n%S16.QUIZ1===0)return s16Quiz(a,1);
+  if((a.q16n-1)%S16.QUIZ1===0)return s16Quiz(a,1);
   if(a.q16n%S16.SIG1===0)return s16Attack(a,d.acts[1],null,(tg,pre)=>tg.forEach((t,i)=>{if(t.dead||t.hp+t.sh>=pre[i])return;t.q16x=S16.X_N;bFx(t,"被打叉","dmg");bLog(`${t.name} 被打了一個大叉：造成的傷害 −${Math.round(S16.X_CUT*100)}%（${S16.X_N} 次行動）！`)}));
   s16Attack(a,d.acts[0])}
 /* 隨堂測驗：手動＝出題等作答；自動戰鬥／自動重刷＝50% 判定 */
@@ -6646,6 +6648,28 @@ const ECON={GOLD:100,ITEM:{SR:1,SSR:4}};
       addLog(`${s.name} 把${p.type==="skill"?"技能":"裝備"}「${p.name}」×${n} 換成 ${g} 個始源碎片`);save();render();return}
     return _a(a,d)}}
   window.ECONX={shardView,val};
+})();
+/* ===== V359 Boss 延後上限 bossguard.js =====
+   老師回報：學生用巫師可以讓 Boss 幾乎不能行動。來源是會延後敵人行動的技能疊加（暴風雪 10% 延後 100%、雷擊 25% 延後 20% 等都對 Boss 有效；
+   時空凝滯本來就對 Boss 無效），多位巫師輪流施放就能一直把 Boss 往後推。
+   做法：包在所有 bExec 包裝的最外層（插在 econ.js 之後、load() 之前），玩家施放技能前後比對每個存活 Boss 的行動值 av，
+   被延後的量累計在 u.dlyAcc；Boss 兩次行動之間累計最多 BG.CAP 個回合（以該 Boss 自己的一個回合 bSpdAv 為單位），超過的部分不生效。
+   Boss 自己行動完（bEnd）歸零。只限制「延後」，嘲諷拉條等「提前」不受影響。所有關卡與無盡之塔的 Boss 都適用。 */
+const BG={CAP:.5};
+(function(){
+  const bosses=()=>{const R=bR();return R?R.units.filter(u=>u.side==="e"&&u.boss&&!u.dead):[]};
+  const _bgExec=bExec;
+  bExec=function(a){
+    if(!a||a.side!=="p")return _bgExec.apply(this,arguments);
+    const B=bosses(),av0=B.map(u=>u.av);
+    const r=_bgExec.apply(this,arguments);
+    B.forEach((u,i)=>{const d=u.av-av0[i];if(!(d>0)||u.dead)return;
+      const cap=BG.CAP*bSpdAv(u),left=Math.max(0,cap-(u.dlyAcc||0)),ok=Math.min(d,left);
+      u.av=av0[i]+ok;u.dlyAcc=(u.dlyAcc||0)+ok;
+      if(ok<d)bLog(`${u.name} 抵抗了部分延後（兩次行動之間最多被延後 ${Math.round(BG.CAP*100)}%）。`)});
+    return r};
+  const _bgEnd=bEnd;
+  bEnd=function(a){if(a&&a.side==="e"&&a.boss)a.dlyAcc=0;return _bgEnd.apply(this,arguments)};
 })();
 load();render();
 
