@@ -588,6 +588,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--g-gold);outline:0;box
 <script src="assets/pack/icons.js"></script>
 <script src="assets/pack/icons15.js"></script><script src="assets/pack/icons16.js"></script>
 <script src="assets/pack/icons17.js"></script>
+<script src="assets/pack/icons18.js"></script>
 <script>
 const IP=p=>(window.ICONPACK&&window.ICONPACK[p])||p;
 "use strict";
@@ -5273,7 +5274,7 @@ Object.assign(ENEMYDEF,{
     acts:[S15_ACT("帥令砲火","magic","任意單體",S15.RED_NORMAL_M,{w:1,fx:"crystal_refract"}),
           S15_ACT("全軍進攻令","magic","全體敵人",S15.RED_SIG_M,{w:0,fx:"marshal_decree15",big:true})]},
   /* ---- 小怪：棋子軍團（一紅一黑合體，臉部空白）---- */
-  guard15:{s15:1,n:"紅黑軍「士」",role:"戰士",nfx:"grav_slam",col:"#8a8f98",img:S15_IMG("guard15",384,512,11.5),hp:900,mp:100,atk:46,matk:0,def:105,mdef:70,spd:70,mpGain:20,acts:[]},
+  guard15:{s15:1,n:"紅黑軍「士」",role:"戰士",nfx:"grav_slam",col:"#8a8f98",img:S15_IMG("guard15",384,512,11.5),hp:580,mp:100,atk:46,matk:0,def:105,mdef:70,spd:70,mpGain:20,acts:[]},
   adv15:{s15:1,n:"紅黑臣「相」",role:"牧師",nfx:"crystal_refract",col:"#c9a84a",img:S15_IMG("adv15",384,512,11.5),hp:260,mp:100,atk:0,matk:40,def:20,mdef:40,spd:95,mpGain:25,
     acts:[S15_ACT("相助","heal","我方單體",S15.ADV_HEAL_M,{cost:30,fx:"advisor_heal15"})]},
   chariot15:{s15:1,n:"紅黑馳「車」",role:"獵人",nfx:"mirror_arrow",col:"#a66a3a",img:S15_IMG("chariot15",384,512,11.5),hp:200,mp:100,atk:62,matk:0,def:24,mdef:20,spd:110,mpGain:20,
@@ -6042,7 +6043,7 @@ Object.assign(ENEMYDEF,{
     acts:[S17_ACT("扯線","phys","任意單體",S17.PULL,{fx:"grav_slam"}),
           S17_ACT("棉花風暴","phys","全體敵人",S17.STORM,{fx:"a17_cotton",big:true}),
           S17_ACT("母音小測驗","quiz","我方全體",0,{fx:"a17_quiz",big:true})]},
-  a17:{s17:1,s17m:1,n:"字母盾衛 A",role:"戰士",nfx:"grav_slam",col:"#e0a030",img:S17_MOB(0,12),hp:620,mp:100,atk:45,matk:0,def:100,mdef:70,spd:75,mpGain:20,
+  a17:{s17:1,s17m:1,n:"字母盾衛 A",role:"戰士",nfx:"grav_slam",col:"#e0a030",img:S17_MOB(0,12),hp:400,mp:100,atk:45,matk:0,def:100,mdef:70,spd:75,mpGain:20,
     acts:[S17_ACT("盾擊","phys","前排單體",110,{fx:"grav_slam"})]},
   e17:{s17:1,s17m:1,n:"回音法師 E",role:"巫師",nfx:"crystal_refract",col:"#2d6bd0",img:S17_MOB(1,12),hp:170,mp:100,atk:0,matk:50,def:16,mdef:32,spd:95,mpGain:20,
     acts:[S17_ACT("回音術","magic","任意單體",S17.E_M,{fx:"a17_echo"})]},
@@ -6308,6 +6309,374 @@ if(typeof pBattle==="function"){
         ["雙重身分",u.y17c?"目前是子音型：下一次攻擊造成魔法傷害後換回母音型。":"目前是母音型：下一次攻擊造成物理傷害後換成子音型。"],u.y17c?"子":"母");
       if(u.key==="a17")x+=T('<svg viewBox="0 0 24 24"><path d="M12 2 22 21H2z" fill="#e0a030" stroke="#5a3a10" stroke-width="1.4"/></svg>',["三角堡壘",`受到單體攻擊時減傷 ${Math.round(S17.A_CUT*100)}%；我方單體攻擊其他字母時 ${Math.round(S17.A_TAUNT*100)}% 機率被它擋下。`]);
       if(ENEMYDEF[u.key]&&ENEMYDEF[u.key].s17m&&s17Rally())x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#3a2a10" stroke="#ffd060" stroke-width="1.4"/><path d="M12 5l2 5h5l-4 3 1.5 5L12 15l-4.5 3L9 13 5 10h5z" fill="#ffd060"/></svg>',["母音集結",`場上有 3 種以上不同母音：字母小怪造成的傷害 +${Math.round(S17.RALLY*100)}%。`])}
+    return base+x}}
+/* ===== 第十八關・失控實驗室（lab18）（V374）=====
+   設計見 90（§8 老師授權採用建議值）；素材在 GitHub 分支 art-s18（本機 Claude Code，commit 0171f4e）。放在 stage17.js 之後、jail 之前載入。
+   沿用 stage16.js 的：圖集（row／rows）、s16Tg／s16Normal／s16Attack、測驗卡 CSS（.q16w／.q16c）；stage17.js 的 .q17em。
+   【重要】小怪機制看敵人 key（規則 8）；最後一波有 boss 欄位（規則 14）。敵人速度拉高（老師：學生速度約 350）。
+   【流程】7 波：1～5 隨機實驗器材 → 6 固定 酒精燈、燒杯、顯微鏡、電池 → 7 Boss「人體模型」（生命歸零不倒下，回滿血變「骨骼標本」，同一單位換 key）。
+   【小怪】酒精燈（魔法＋灼傷 3 回合）、燒杯（腐蝕：物防魔防 −15%／層，最多 2 層，3 次行動）、顯微鏡（鎖定一人，該人受到敵人傷害 +25%，顯微鏡全倒才解除）、
+     槓桿（行動延後 30%；最肉但只有約 1.5 倍，沒有擋刀）、溫度計（熱＝魔法、冷＝物理＋凍僵延後 15%，輪流）、電池（串聯：每多 1 顆其他電池，小怪傷害 +10%；攻擊後給生命比例最低的小怪 10% 護盾）。
+   【Boss】一階段 body18：第 1、5、9…次測驗、第 3、7…次零件散射（全體魔法）、其餘關節重擊。
+     二階段 bone18：雙防 ×(1+RIB_DEF)；我方一次行動打到它（不論段數、全體或單體）就噴 1 根肋骨（打我方隨機一人、物理、不暴擊），雙防降 1/24 加成；
+     24 根丟完立即扣最大生命 50%（可打死）。持續傷害、反傷等沒有來源的傷害不噴。第 1、5、9…次測驗，其餘骨頭迴旋／下顎咬合交替。
+     測驗二階段：答對＝3 根肋骨自行脫落（不傷人）＋暈眩；答錯＝撿回 2 根＋全體魔法＋延後。
+   【掉落】限定傳說「實驗護目鏡」（飾品，整隊 2%）：暴擊傷害 +20%、魔攻 +12%（進場時乘上）、受到灼傷傷害減半。神話裝備照 DROP_ST。 */
+const S18={
+  BOSS_HP:6000,RIBS:24,RIB_DEF:3,RIB_M:130,COLLAPSE:.5,
+  SMASH:160,SCATTER:140,SPIN:150,BITE:200,QUIZ_EVERY:4,
+  UP:.25,UP_N:2,WRONG_M:120,SLOW:.3,AUTO_P:.5,RIB_OK:3,RIB_NG:2,
+  LAMP_M:120,BURN:.3,BURN_N:3,BEAK_M:100,COR:.15,COR_MAX:2,COR_N:3,SCOPE_M:110,LOCK:.25,LEVER_M:110,LEVER_PUSH:.3,
+  THERMO_M:130,COLD_PUSH:.15,BAT_M:100,SERIES:.1,BAT_SH:.1,
+  DROP_P:.02,GOG_MATK:.12,GOG_BURN:.5
+};
+const S18_ID="lab18",S18_MOBS=["lamp18","beaker18","scope18","lever18","thermo18","battery18"];
+const s18isBoss=u=>!!u&&u.side==="e"&&(u.key==="body18"||u.key==="bone18");
+const S18_ACT=(n,kind,range,mult,o)=>Object.assign({n,kind,range,mult,cost:0,w:1},o||{});
+/* 圖集（本機回報）：小怪格 361×446（內容底邊 y=437），Boss 格 330×466（內容高 450）；各列內容上緣 → 行動順序縮圖取景 */
+const S18_TOP=[21,17,8,223,39,12];
+const S18_MOB=(row,disp)=>{const ty=Math.max(0,S18_TOP[row]/446-.03);return{src:"assets/enemy/lab18_mob.png",n:8,w:361,h:446,disp,lift:0,fps:6,row,rows:6,ty,tf:Math.min(.72,1-ty)}};
+const S18_BIMG=row=>({src:"assets/enemy/lab18_boss.png",n:8,w:330,h:466,disp:19,lift:0,fps:6,row,rows:2,ty:.01,tf:.55});
+Object.assign(ENEMYDEF,{
+  body18:{s18:1,n:"人體模型",role:"戰士",boss:true,col:"#c89060",img:S18_BIMG(0),hp:S18.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:280,mpGain:0,nfx:"grav_slam",
+    acts:[S18_ACT("關節重擊","phys","任意單體",S18.SMASH,{fx:"grav_slam"}),
+          S18_ACT("零件散射","magic","全體敵人",S18.SCATTER,{fx:"l18_acid",big:true}),
+          S18_ACT("實驗小測驗","quiz","我方全體",0,{fx:"l18_quiz",big:true})]},
+  bone18:{s18:1,n:"骨骼標本",role:"戰士",boss:true,col:"#e8e0c8",img:S18_BIMG(1),hp:S18.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:280,mpGain:0,nfx:"grav_slam",
+    acts:[S18_ACT("骨頭迴旋","phys","全體敵人",S18.SPIN,{fx:"l18_spin",big:true}),
+          S18_ACT("下顎咬合","phys","任意單體",S18.BITE,{fx:"l18_rib"}),
+          S18_ACT("實驗小測驗","quiz","我方全體",0,{fx:"l18_quiz",big:true})]},
+  lamp18:{s18:1,s18m:1,n:"酒精燈",role:"巫師",nfx:"l18_burn",col:"#3a7bd5",img:S18_MOB(0,12),hp:200,mp:100,atk:0,matk:52,def:16,mdef:30,spd:260,mpGain:20,
+    acts:[S18_ACT("火焰燈芯","magic","任意單體",S18.LAMP_M,{fx:"l18_burn"})]},
+  beaker18:{s18:1,s18m:1,n:"燒杯",role:"乞丐",nfx:"l18_acid",col:"#4caf50",img:S18_MOB(1,12),hp:220,mp:100,atk:50,matk:0,def:22,mdef:22,spd:240,mpGain:20,
+    acts:[S18_ACT("腐蝕潑灑","phys","任意單體",S18.BEAK_M,{fx:"l18_acid"})]},
+  scope18:{s18:1,s18m:1,n:"顯微鏡",role:"獵人",nfx:"l18_lock",col:"#2b4c8c",img:S18_MOB(2,12.5),hp:190,mp:100,atk:54,matk:0,def:18,mdef:20,spd:280,mpGain:20,
+    acts:[S18_ACT("放大觀察","phys","任意單體",S18.SCOPE_M,{fx:"l18_lock"})]},
+  lever18:{s18:1,s18m:1,n:"槓桿",role:"戰士",nfx:"grav_slam",col:"#a0703a",img:S18_MOB(3,12),hp:330,mp:100,atk:50,matk:0,def:60,mdef:40,spd:220,mpGain:20,
+    acts:[S18_ACT("翹翹板重擊","phys","前排單體",S18.LEVER_M,{fx:"grav_slam"})]},
+  thermo18:{s18:1,s18m:1,n:"溫度計",role:"刺客",nfx:"plane_cut",col:"#d04040",img:S18_MOB(4,12.5),hp:200,mp:100,atk:56,matk:56,def:16,mdef:18,spd:320,mpGain:20,
+    acts:[S18_ACT("高溫刺擊","magic","任意單體",S18.THERMO_M,{fx:"l18_burn"}),S18_ACT("冰點刺擊","phys","任意單體",S18.THERMO_M,{fx:"crystal_refract"})]},
+  battery18:{s18:1,s18m:1,n:"電池",role:"牧師",nfx:"crystal_refract",col:"#e0c020",img:S18_MOB(5,12),hp:210,mp:100,atk:0,matk:46,def:20,mdef:34,spd:250,mpGain:20,
+    acts:[S18_ACT("電擊","magic","任意單體",S18.BAT_M,{fx:"crystal_refract"})]}
+});
+STAGES.push({
+  id:S18_ID,lv:320,scale:{hp:38,atk:320,def:5},mscale:{hp:85,atk:125,def:26},name:"第十八關・失控實驗室",
+  bg:"assets/bg/battle/bg18.jpg",by:74,
+  waveScale:{hp:.16,atk:.12,def:.06},
+  reward:{gold:850,goldStep:170,xp:4250,xpStep:850,bossMult:3},
+  waves:[
+    {t:"fight",pool:["lamp18","beaker18","lever18","thermo18"],n:[3,3]},
+    {t:"fight",pool:["scope18","battery18","lever18","beaker18"],n:[3,3]},
+    {t:"fight",pool:S18_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S18_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S18_MOBS.slice(),n:[4,4]},
+    {t:"fight",pool:["lamp18","beaker18","scope18","battery18"],n:[4,4],fixed:["lamp18","beaker18","scope18","battery18"],pos:[0,1,2,3]},
+    {t:"boss",boss:"body18",pool:["body18"],n:[1,1],fixed:["body18"],pos:[0]}
+  ]
+});
+if(typeof BADGEIMG!=="undefined")BADGEIMG.add(S18_ID);/* 徽章圖 assets/icons/badge/lab18.png（icons18.js） */
+
+/* ---------- 題庫 Q18：自然科學（國小三～六年級）。[題目, emoji, 選項(null＝是非題), 答案(是非題 true／false；選擇題＝正確選項的索引，選項顯示時會打亂), 解釋] ---------- */
+const Q18={TIME:20,Q:[
+ ["植物行光合作用需要陽光、水和二氧化碳。","🌱",null,true,"植物用陽光、水和二氧化碳製造養分，同時放出氧氣。"],
+ ["植物的根主要負責吸收水分和養分。","🌿",null,true,"根還能把植物固定在土裡。"],
+ ["仙人掌的刺其實是變形的葉子。","🌵",null,true,"葉子變成刺可以減少水分散失。"],
+ ["我們吃的番薯，是植物的哪個部位？","🍠",["根","莖","葉","果實"],0,"番薯是儲存養分的「塊根」。"],
+ ["我們吃的馬鈴薯，是植物的哪個部位？","🥔",["莖","根","葉","花"],0,"馬鈴薯是長在地下的「塊莖」，上面的芽眼可以長出新芽。"],
+ ["種子發芽一定需要陽光。","🌱",null,false,"發芽需要水、空氣和適當的溫度；長出葉子以後才需要陽光。"],
+ ["蝙蝠是鳥類。","🦇",null,false,"蝙蝠會飛，但牠胎生、用乳汁餵小孩，是哺乳類。"],
+ ["鯨魚用什麼呼吸？","🐋",["肺","鰓","皮膚","氣孔"],0,"鯨魚是哺乳類，要浮出水面用肺呼吸。"],
+ ["蝌蚪（青蛙小時候）用什麼呼吸？","🐸",["鰓","肺","皮膚","氣管"],0,"蝌蚪住在水裡用鰓呼吸，長成青蛙後改用肺和皮膚。"],
+ ["昆蟲的身體分成頭、胸、腹三部分。","🐞",null,true,"昆蟲的腳和翅膀都長在胸部。"],
+ ["昆蟲有幾隻腳？","🐜",["6 隻","4 隻","8 隻","10 隻"],0,"昆蟲有 3 對、共 6 隻腳。"],
+ ["蜘蛛是昆蟲。","🕷️",null,false,"蜘蛛有 8 隻腳，身體只分頭胸部和腹部兩部分，不是昆蟲。"],
+ ["蝴蝶一生的順序是？","🦋",["卵→幼蟲→蛹→成蟲","卵→蛹→幼蟲→成蟲","卵→若蟲→成蟲","幼蟲→卵→蛹→成蟲"],0,"蝴蝶有蛹期，是「完全變態」。"],
+ ["蝗蟲的一生沒有蛹期。","🦗",null,true,"蝗蟲是卵→若蟲→成蟲，是「不完全變態」。"],
+ ["企鵝是鳥類。","🐧",null,true,"企鵝不會飛，但有羽毛、會下蛋，是鳥類。"],
+ ["海豚是魚類。","🐬",null,false,"海豚用肺呼吸、胎生，是哺乳類。"],
+ ["藍色石蕊試紙碰到酸性溶液，會變成什麼顏色？","🧪",["紅色","藍色","綠色","不會變色"],0,"酸性讓藍色石蕊試紙變紅；鹼性讓紅色石蕊試紙變藍。"],
+ ["檸檬汁是酸性、鹼性還是中性？","🍋",["酸性","鹼性","中性"],0,"檸檬汁、醋都是酸性的。"],
+ ["肥皂水通常是酸性、鹼性還是中性？","🧼",["鹼性","酸性","中性"],0,"肥皂水、小蘇打水是鹼性的。"],
+ ["紫色高麗菜汁可以用來檢驗酸鹼。","🥬",null,true,"遇到酸性會變紅，遇到鹼性會變綠或黃。"],
+ ["糖溶解在水裡以後就消失不見了。","🍬",null,false,"糖還在水裡，只是變成很小的顆粒看不見，所以水會變甜。"],
+ ["水溫越高，糖通常能溶解得越多。","☕",null,true,"熱水比冷水能溶解更多的糖。"],
+ ["把食鹽水的水分蒸發掉，會留下什麼？","🧂",["鹽","糖","沙","什麼都沒有"],0,"水蒸發了，鹽留了下來。"],
+ ["燃燒需要可燃物、氧氣，還要達到燃點。","🔥",null,true,"這叫燃燒三要素，少一個火就會熄滅。"],
+ ["蓋上酒精燈的燈帽能熄火，是因為隔絕了什麼？","🔥",["氧氣","水","光","二氧化碳"],0,"沒有氧氣幫助燃燒，火就熄滅了。"],
+ ["油鍋起火時，應該立刻潑水滅火。","🍳",null,false,"潑水會讓熱油噴濺、火更大，應該關火並蓋上鍋蓋。"],
+ ["可以用一盞點著的酒精燈去點另一盞酒精燈。","⚠️",null,false,"酒精可能溢出起火，要用火柴或點火器點燃。"],
+ ["二氧化碳會讓澄清石灰水變混濁。","🫧",null,true,"這是檢驗二氧化碳的方法。"],
+ ["電池、電線和燈泡要接成通路，燈泡才會亮。","💡",null,true,"電流要能從電池的一端流出、再流回另一端。"],
+ ["兩個電池串聯，燈泡會比只用一個電池時更亮。","🔋",null,true,"串聯的電池電壓變大，燈泡變亮。"],
+ ["兩個燈泡並聯時，拿掉其中一個，另一個還會亮。","💡",null,true,"並聯時每個燈泡各有自己的通路。"],
+ ["下列哪一個是導體（能讓電流通過）？","🔩",["鐵釘","塑膠尺","橡皮擦","木筷"],0,"金屬大多是導體，塑膠、橡膠、木頭是絕緣體。"],
+ ["用濕濕的手碰插座是安全的。","🔌",null,false,"水會導電，濕手碰插座容易觸電。"],
+ ["磁鐵的同極會互相吸引。","🧲",null,false,"同極相斥、異極相吸。"],
+ ["磁鐵可以吸住下列哪一個？","📎",["鐵製迴紋針","鋁罐","玻璃彈珠","塑膠瓶蓋"],0,"磁鐵會吸鐵，不會吸鋁、玻璃和塑膠。"],
+ ["指北針的指針是一根小磁鐵。","🧭",null,true,"指針受地球磁場影響，會指向南北方向。"],
+ ["地球本身就像一個大磁鐵。","🌍",null,true,"所以指北針可以用來辨認方向。"],
+ ["電磁鐵斷電以後，磁力就會消失。","⚡",null,true,"電磁鐵通電時才有磁力。"],
+ ["水蒸發成水蒸氣，遇冷凝結成小水滴，就形成了雲。","☁️",null,true,"這是水循環的一部分。"],
+ ["冬天臺灣通常吹哪個方向的季風？","🌬️",["東北季風","西南季風","東南季風","西北季風"],0,"冬天吹東北季風，夏天吹西南季風。"],
+ ["冰飲料的杯子外面出現水珠，是什麼現象？","🥤",["凝結","蒸發","融化","沸騰"],0,"空氣中的水蒸氣碰到冰冷的杯子，凝結成水珠。"],
+ ["在一般情況下，水大約幾度會沸騰？","♨️",["攝氏 100 度","攝氏 0 度","攝氏 50 度","攝氏 200 度"],0,"水在攝氏 0 度結冰、約 100 度沸騰。"],
+ ["測量氣溫時，溫度計要放在陽光直射的地方。","🌡️",null,false,"要放在陰涼、通風的地方（例如百葉箱），才量得準。"],
+ ["高氣壓通常帶來晴朗的天氣。","☀️",null,true,"低氣壓比較容易下雨。"],
+ ["月亮自己會發光。","🌕",null,false,"月亮反射太陽的光，我們才看得到它。"],
+ ["農曆十五左右，看到的月亮通常是？","🌕",["滿月","新月","上弦月","下弦月"],0,"農曆十五前後是滿月，初一左右是新月。"],
+ ["太陽從哪個方向升起？","🌅",["東方","西方","南方","北方"],0,"太陽東升西落，是因為地球自轉。"],
+ ["北極星可以幫助我們辨認北方。","⭐",null,true,"北極星幾乎一直在正北方的天空。"],
+ ["夏季大三角是織女星、牛郎星和天津四。","🌌",null,true,"夏天晚上抬頭就看得到。"],
+ ["地球繞太陽轉一圈大約要多久？","🌍",["一年","一天","一個月","十年"],0,"地球公轉一圈約一年，自轉一圈約一天。"],
+ ["白天和黑夜是因為地球自轉。","🌓",null,true,"面向太陽的一邊是白天，背對的一邊是黑夜。"],
+ ["使用槓桿時，施力點離支點越遠越省力。","⚖️",null,true,"所以用長一點的棍子撬東西比較輕鬆。"],
+ ["定滑輪可以改變施力方向，但不能省力。","🏗️",null,true,"升旗就是用定滑輪，往下拉旗子就往上升。"],
+ ["剪刀是利用什麼原理的工具？","✂️",["槓桿","滑輪","斜面","齒輪"],0,"剪刀的中間是支點，是槓桿工具。"],
+ ["門把、方向盤是利用什麼原理？","🚪",["輪軸","滑輪","斜面","槓桿"],0,"轉動大的「輪」可以輕鬆帶動小的「軸」。"],
+ ["腳踏車用鏈條和齒輪來傳送動力。","🚲",null,true,"踩踏板帶動前齒輪，鏈條再帶動後輪。"],
+ ["斜坡越平緩，把東西推上去越省力。","🛝",null,true,"斜坡越長越平緩越省力，但要走比較遠。"],
+ ["做麵包時，讓麵團膨脹的微生物是？","🍞",["酵母菌","乳酸菌","黴菌","病毒"],0,"酵母菌產生二氧化碳，讓麵團膨脹。"],
+ ["食物放進冰箱，可以減緩微生物生長。","🧊",null,true,"低溫讓微生物長得比較慢，食物比較不容易壞。"],
+ ["所有的微生物都對人類有害。","🦠",null,false,"做優格的乳酸菌、做麵包的酵母菌都是有用的微生物。"],
+ ["要觀察微生物，應該使用哪一種工具？","🔬",["顯微鏡","望遠鏡","指北針","溫度計"],0,"微生物太小，要用顯微鏡放大才看得到。"],
+ ["勤洗手可以減少病菌傳播。","🧼",null,true,"用肥皂洗手，搓洗至少 20 秒。"],
+ ["人體負責把血液送到全身的器官是？","❤️",["心臟","肺","胃","肝"],0,"心臟像幫浦一樣，不停把血液送到全身。"],
+ ["人體負責呼吸、交換氣體的器官是？","🫁",["肺","心臟","胃","小腸"],0,"肺吸進氧氣、呼出二氧化碳。"],
+ ["成年人的身體大約有幾塊骨頭？","🦴",["206 塊","106 塊","306 塊","406 塊"],0,"嬰兒的骨頭比較多，長大後有些會癒合在一起。"],
+ ["人的肋骨一共有 12 對。","🦴",null,true,"12 對就是 24 根，所以骨骼標本有 24 根肋骨可以丟！"],
+ ["食物消化後，養分主要在哪裡被吸收？","🍽️",["小腸","大腸","胃","食道"],0,"小腸很長，內壁有很多皺褶，能吸收養分。"],
+ ["頭骨的主要功能是保護大腦。","🧠",null,true,"肋骨則保護心臟和肺。"],
+ ["關節讓骨頭和骨頭之間可以活動彎曲。","🦵",null,true,"手肘、膝蓋都是關節。"],
+ ["運動以後，心跳會變快。","🏃",null,true,"身體需要更多氧氣，心臟就跳得更快。"],
+ ["聲音是由物體振動產生的。","🥁",null,true,"敲鼓時鼓面會振動，發出聲音。"],
+ ["聲音在真空的太空中也能傳播。","🚀",null,false,"聲音要靠空氣、水等物質才能傳播，真空中聽不到。"],
+ ["光遇到鏡子會反射。","🪞",null,true,"所以我們能在鏡子裡看到自己。"],
+ ["熱會從溫度高的地方傳到溫度低的地方。","♨️",null,true,"熱湯裡的湯匙柄也會慢慢變熱。"],
+ ["下列哪一個最容易傳熱？","🥄",["金屬湯匙","木筷","塑膠湯匙","保麗龍杯"],0,"金屬是熱的良導體，木頭、塑膠、保麗龍不容易傳熱。"],
+ ["放大鏡可以把陽光聚集在一點。","🔍",null,true,"凸透鏡能聚光，聚集的地方會變得很熱。"],
+ ["彩虹是陽光經過小水滴折射、分散形成的。","🌈",null,true,"雨後背對太陽、看向有水氣的天空，就有機會看到彩虹。"]
+]};
+
+const q18p=L=>L[Math.floor(Math.random()*L.length)];
+function q18Make(){
+  const [q,em,op,ans,ex]=q18p(Q18.Q);
+  if(!op)return{q,em,opts:["⭕ 對","❌ 錯"],a:ans?0:1,ex,tf:1};
+  const idx=op.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+  return{q,em,opts:idx.map(i=>op[i]),a:idx.indexOf(ans),ex}}
+
+/* ---------- 出場：固定陣容（第 6、7 波） ---------- */
+const _s18bSpawn=bSpawn;
+bSpawn=function(){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage),w=g&&g.waves[R.wave];
+  if(!g||g.id!==S18_ID)return _s18bSpawn.apply(this,arguments);
+  R.s18lock=null;
+  if(!w||!w.fixed)return _s18bSpawn.apply(this,arguments);
+  R.units=R.units.filter(u=>u.side==="p");R.s14x=null;
+  w.fixed.forEach((k,i)=>{const u=bUnitE(k,w.pos[i],R.wave,g);R.units.push(u)});
+  R.units.forEach(u=>{u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null});
+  bLog(`第 ${R.wave+1} 波：${w.fixed.map(k=>ENEMYDEF[k].n).join("、")} 出現了！`);
+  if(w.t==="boss")bLog("教室角落的人體模型喀喀轉動脖子，眼睛亮了起來：「上課了！先來個隨堂實驗吧！」");
+  if(typeof bApplySeals==="function")bApplySeals()};
+
+/* ---------- 共用 ---------- */
+const s18Mob=u=>!!u&&u.side==="e"&&!!(ENEMYDEF[u.key]&&ENEMYDEF[u.key].s18m);
+const s18Bat=()=>{const R=bR();return R?R.units.filter(u=>u.side==="e"&&!u.dead&&u.key==="battery18").length:0};
+const s18ScopeAlive=()=>{const R=bR();return!!R&&R.units.some(u=>u.side==="e"&&!u.dead&&u.key==="scope18")};
+function s18Push(t,p){if(t&&!t.dead)t.av+=bSpdAv(t)*p}
+function s18RibDef(b){const k=1+S18.RIB_DEF*(1-Math.min(S18.RIBS,b.s18rib||0)/S18.RIBS);b.def=Math.round(b.s18d0*(b.s18done?1:k));b.mdef=Math.round(b.s18m0*(b.s18done?1:k))}
+function s18Phase2(t){
+  const d=ENEMYDEF.bone18;t.key="bone18";t.name=d.n;t.hp=t.hpMax;t.sh=0;t.bn=null;t.dots=null;t.s18n=0;t.s18stun=0;t.s18rib=0;t.s18done=0;
+  t.s18d0=t.def;t.s18m0=t.mdef;s18RibDef(t);
+  bFx(t,"皮膚剝落","dmg");bFx(t,"生命回滿","heal");
+  bLog(`${t.name.replace("骨骼標本","人體模型")} 的皮膚和零件嘩啦啦掉光了……剩下的「骨骼標本」站了起來，生命回滿，骨頭變得異常堅硬！（胸腔有 ${S18.RIBS} 根肋骨）`)}
+/* 一次行動只噴一根 */
+let S18D=0;
+function s18Rib(a){
+  const R=bR(),b=R&&R.units.find(u=>u.side==="e"&&!u.dead&&u.key==="bone18");if(!b||b.s18done)return;
+  const P=bAlive("p");if(!P.length)return;
+  b.s18rib=(b.s18rib||0)+1;const t=P[Math.floor(Math.random()*P.length)],c0=b.crit;b.crit=0;
+  let v=0;try{v=bHit(b,t,bAtkV(b,"atk")*S18.RIB_M/100,{k:"dmg",src:"atk",m:S18.RIB_M,s18rib:1})}finally{b.crit=c0}
+  bFx(b,"肋骨 "+(S18.RIBS-b.s18rib),"sh");
+  bLog(`${b.name} 被 ${a.name} 打得噴出一根肋骨，砸中 ${t.name}，造成 ${v} 點傷害！（剩 ${S18.RIBS-b.s18rib} 根）`);
+  s18RibDef(b);if(b.s18rib>=S18.RIBS)s18Collapse(b)}
+function s18Collapse(b){
+  if(b.s18done||b.dead)return;b.s18done=1;s18RibDef(b);
+  const v=Math.round(b.hpMax*S18.COLLAPSE);bLog(`${b.name} 的肋骨全部丟光了，胸腔整個塌下來！損失 ${v} 點生命！`);bDeal(null,b,v,false)}
+
+/* ---------- 傷害修正 ---------- */
+const _s18bExec=bExec;
+bExec=function(a,fx,range,lm,targets,pre){
+  S18D++;let r;
+  try{r=_s18bExec.apply(this,arguments)}finally{S18D--}
+  if(!S18D&&a&&a.side==="p"&&a.s18hit&&!a.s18ribbed){a.s18ribbed=1;a.s18hit=0;s18Rib(a)}
+  return r};
+const _s18bHit=bHit;
+bHit=function(a,t,raw,fx){
+  if(!(a&&t&&raw>0))return _s18bHit.apply(this,arguments);
+  if(a.s18up>0)raw*=1+S18.UP;
+  if(s18Mob(a)){const n=s18Bat()-(a.key==="battery18"?1:0);if(n>0)raw*=1+S18.SERIES*n}
+  if(a.side==="e"&&t.side==="p"&&bR().s18lock===t.id&&s18ScopeAlive())raw*=1+S18.LOCK;
+  let sd=null,sm=null;
+  if(t.s18cor&&t.s18cor.L>0){const k=1-S18.COR*t.s18cor.L;sd=t.def;sm=t.mdef;t.def=sd*k;if(Number.isFinite(sm))t.mdef=sm*k}
+  try{return _s18bHit.call(this,a,t,raw,fx)}finally{if(sd!==null){t.def=sd;t.mdef=sm}}};
+const _s18bDeal=bDeal;
+bDeal=function(src,t,d,crit,tag){
+  if(t&&!t.dead&&t.side==="e"&&t.key==="body18"&&d>0){
+    const ab=Math.min(t.sh,d);if(t.hp-(d-ab)<=0){t.sh-=ab;t.hp=0;bFx(t,(crit?"暴擊 ":"")+"-"+d,crit?"crit":"dmg");s18Phase2(t);return d}}
+  if(t&&!t.dead&&t.side==="e"&&t.key==="bone18"&&src&&src.side==="p"&&d>0)src.s18hit=1;
+  return _s18bDeal.apply(this,arguments)};
+const _s18bEnd=bEnd;
+bEnd=function(a){
+  if(a){if(a.s18up>0)a.s18up--;if(a.s18slow)a.s18slow=0;a.s18ribbed=0;a.s18hit=0;
+    if(a.s18cor){a.s18cor.n--;if(a.s18cor.n<=0)a.s18cor=null}}
+  return _s18bEnd.apply(this,arguments)};
+const _s18bGo=bGo;
+bGo=function(R){if(R&&R.q18)return;return _s18bGo.apply(this,arguments)};
+/* 護目鏡：灼傷在第一次結算前減半 */
+const _s18bNext=bNext;
+bNext=function(){
+  const R=bR();if(R&&R.units)R.units.forEach(u=>{if(u.side==="p"&&u.gog18&&u.bn&&!u.bn.g18){u.bn.v=Math.max(1,Math.round(u.bn.v*(1-S18.GOG_BURN)));u.bn.g18=1}});
+  return _s18bNext.apply(this,arguments)};
+
+/* ---------- 敵人行動 ---------- */
+const _s18bEnemyAct=bEnemyAct;
+bEnemyAct=function(a){const d=a&&a.side==="e"&&ENEMYDEF[a.key];if(d&&d.s18)return s18Act(a);return _s18bEnemyAct.apply(this,arguments)};
+function s18Act(a){
+  const R=bR();R.fx=[];a.n=(a.n||0)+1;
+  if(a.boss)return s18Boss(a);
+  const d=ENEMYDEF[a.key];
+  switch(a.key){
+    case"lamp18":return s16Attack(a,d.acts[0],null,(tg,pre)=>tg.forEach((t,i)=>{if(t.dead)return;const dealt=Math.max(0,pre[i]-(t.hp+t.sh));if(!(dealt>0))return;
+      const v=Math.max(1,Math.round(dealt*S18.BURN));if(!t.bn||t.bn.v<v||t.bn.n<S18.BURN_N){t.bn={v:Math.max(v,t.bn?t.bn.v:0),n:S18.BURN_N}}bFx(t,"灼傷","dmg");
+      bLog(`${t.name} 被酒精燈的火焰燒到了，接下來 ${S18.BURN_N} 回合每回合損失 ${t.bn.v} 點生命！`)}));
+    case"beaker18":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;const c=t.s18cor||{L:0,n:0};c.L=Math.min(S18.COR_MAX,c.L+1);c.n=S18.COR_N;t.s18cor=c;
+      bFx(t,"腐蝕 ×"+c.L,"dmg");bLog(`${t.name} 被腐蝕液潑到，物理防禦與魔法防禦降低 ${Math.round(S18.COR*c.L*100)}%！`)}));
+    case"scope18":{const P=bAlive("p");if(!P.length){bEnd(a);return}
+      let t=P.find(u=>u.id===R.s18lock);
+      if(!t){t=P[Math.floor(Math.random()*P.length)];R.s18lock=t.id;bFx(t,"被鎖定","dmg");bLog(`${a.name} 把鏡頭對準了 ${t.name}：「放大觀察中……」${t.name} 受到敵人的傷害 +${Math.round(S18.LOCK*100)}%！`)}
+      return s16Attack(a,d.acts[0],[t])}
+    case"lever18":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(!t.dead){s18Push(t,S18.LEVER_PUSH);bFx(t,"被翹飛","dmg")}}));
+    case"thermo18":{const cold=!!a.s18hot;a.s18hot=!a.s18hot;/* s18hot＝下一次是熱 */
+      if(!cold)return s16Attack(a,d.acts[0]);
+      return s16Attack(a,d.acts[1],null,tg=>tg.forEach(t=>{if(!t.dead){s18Push(t,S18.COLD_PUSH);bFx(t,"凍僵","dmg")}}))}
+    case"battery18":return s16Attack(a,d.acts[0],null,()=>{
+      const L=bAlive("e").filter(s18Mob).sort((x,y)=>x.hp/bMax(x)-y.hp/bMax(y)),t=L[0];if(!t)return;
+      const sh=Math.max(1,Math.round(bMax(t)*S18.BAT_SH));t.sh=(t.sh||0)+sh;t.shN=Math.max(t.shN||0,3);bFx(t,"護盾 "+sh,"sh");bLog(`${a.name} 替 ${t.name} 充電，給予 ${sh} 護盾。`)});
+  }
+  return s16Normal(a)}
+const s18Auto=R=>!!(R&&(R.auto||S.autoRep));
+function s18Boss(a){
+  const R=bR(),d=ENEMYDEF[a.key];
+  if(a.s18stun){a.s18stun=0;bFx(a,"答不出來","dmg");bLog(`${a.name} 被問倒了，愣在原地，這回合無法行動！`);
+    bAnim(a,"答不出來",{k:"buff"},"自己",[a],null,null);R.res=[`${a.name} 被問倒了，這回合無法行動！`];bEnd(a);return}
+  a.s18n=(a.s18n||0)+1;const n=a.s18n;
+  if((n-1)%S18.QUIZ_EVERY===0)return s18Quiz(a);
+  if(a.key==="bone18")return s16Attack(a,n%2===0?d.acts[0]:d.acts[1]);
+  if((n-1)%S18.QUIZ_EVERY===2)return s16Attack(a,d.acts[1]);
+  return s16Attack(a,d.acts[0])}
+function s18Quiz(a){
+  const R=bR();
+  if(s18Auto(R)){const ok=Math.random()<S18.AUTO_P;
+    bLog(`${a.name} 出了「實驗小測驗」！自動戰鬥中由系統判定：${ok?"答對":"答錯"}。`);s18Resolve(a,ok,"（自動判定）");bEnd(a);return}
+  const q=q18Make();R.fx=[];bFx(a,"實驗小測驗","sh");
+  R.q18=Object.assign(q,{st:"ask",bid:a.id,t0:Date.now(),dur:Q18.TIME*1000});
+  bLog(`${a.name} 出了「實驗小測驗」：${q.em} ${q.q}`);
+  bAnim(a,"實驗小測驗",{k:"buff"},"自己",[a],"l18_quiz",{big:true});
+  R.res=[`${a.name} 出了「實驗小測驗」！請在 ${Q18.TIME} 秒內作答。`];bEnd(a)}
+function s18Resolve(b,ok,pre){
+  const R=bR();R.fx=[];const p2=b&&b.key==="bone18"&&!b.dead;
+  if(ok){if(b&&!b.dead){b.s18stun=1;bFx(b,"答對了！","heal")}
+    const P=bAlive("p");let extra="";
+    if(p2&&!b.s18done){const k=Math.min(S18.RIB_OK,S18.RIBS-(b.s18rib||0));b.s18rib=(b.s18rib||0)+k;s18RibDef(b);bFx(b,`肋骨掉了 ${k} 根`,"dmg");
+      extra=`骨骼標本嚇得掉了 ${k} 根肋骨（剩 ${S18.RIBS-b.s18rib} 根），防禦降低了！`}
+    if(!p2)P.forEach(u=>{u.s18up=S18.UP_N;bFx(u,"答對加分","sh")});
+    bLog(`答對了！${b?b.name:"Boss"} 會跳過下一次行動；`+(p2?extra:`全隊「答對加分」：造成的傷害 +${Math.round(S18.UP*100)}%（${S18.UP_N} 次行動）。`));
+    if(b)bAnim(b,"答對了！",{k:"buff"},"我方全體",P,p2?"l18_rib":"l18_quiz",null);
+    R.res=[`${pre||""}答對了！${b?b.name:""}下一次行動暫停；`+(p2?extra:`全隊造成傷害 +${Math.round(S18.UP*100)}%。`)];
+    if(p2&&b.s18rib>=S18.RIBS)s18Collapse(b)}
+  else{const P=bAlive("p"),fx={k:"dmg",src:"matk",m:S18.WRONG_M};let extra="";
+    if(p2&&!b.s18done&&(b.s18rib||0)>0){const k=Math.min(S18.RIB_NG,b.s18rib);b.s18rib-=k;s18RibDef(b);bFx(b,`撿回 ${k} 根肋骨`,"sh");extra=`骨骼標本撿回了 ${k} 根肋骨（剩 ${S18.RIBS-b.s18rib} 根），防禦回升！`}
+    if(b&&!b.dead&&P.length){bExec(b,fx,"全體敵人",1,P);
+      P.filter(u=>!u.dead).forEach(u=>{u.s18slow=1;u.av+=bSpdAv(u)*S18.SLOW/(1-S18.SLOW);bFx(u,"答錯了","dmg")});
+      bLog(`答錯了……${b.name} 喀喀大笑，全隊受到傷害，下一次行動延後。${extra}`);
+      bAnim(b,"答錯了…",fx,"全體敵人",P,"l18_acid",{big:false});
+      const L=bSummary(b,"答錯了",P);L[0]=`${pre||""}答錯了…… ${L[0]}`;if(extra)L.push(extra);R.res=L}
+    else R.res=[`${pre||""}答錯了……`]}}
+let _q18T=0;
+function s18Answer(R,i){
+  const Q=R&&R.q18;if(!Q||Q.st!=="ask"||S.run!==R)return;
+  Q.st="show";Q.pick=i;Q.ok=i===Q.a;if(_q18T){clearTimeout(_q18T);_q18T=0}
+  bLog(i<0?`時間到！正確答案是「${Q.opts[Q.a]}」。`:Q.ok?`作答：${Q.opts[i]}，正確！`:`作答：${Q.opts[i]}，錯誤。正確答案是「${Q.opts[Q.a]}」。`);
+  s18Resolve(bUnit(Q.bid),Q.ok,i<0?"時間到！":"");render()}
+function s18Done(R){if(!R||!R.q18||R.q18.st!=="show")return;if(_q18T){clearTimeout(_q18T);_q18T=0}R.q18=null;bHold(R)}
+
+/* ---------- 掉落：實驗護目鏡 ---------- */
+const _s18bCheck=bCheck;
+bCheck=function(){
+  const R=bR(),r=_s18bCheck.apply(this,arguments);
+  if(R&&R.phase==="won"&&R.stage===S18_ID&&!R.s18dropped){R.s18dropped=true;
+    const A=bAlive("p");
+    if(A.length&&Math.random()<S18.DROP_P){const u=A[Math.floor(Math.random()*A.length)],s=stu(u.sid);
+      if(s){invAdd(s,"g_goggles18",1);S.dex=S.dex||{};S.dex["g_goggles18"]=1;save();bLog(`✨ ${u.name} 在實驗桌底下找到了傳說裝備「實驗護目鏡」！`)}}}
+  return r};
+if(typeof GEARDEF!=="undefined"){
+  GEARDEF.goggles18={n:"實驗護目鏡",slot:"acc",rar:"SSR",ic:"gem",dropOnly:true,fx:{critD:.2,matkP18:S18.GOG_MATK,burn18:S18.GOG_BURN}};
+  const _s18fxTxt=fxTxt;
+  fxTxt=function(fx){if(!fx.matkP18&&!fx.burn18)return _s18fxTxt(fx);
+    const o=Object.assign({},fx);delete o.matkP18;delete o.burn18;let b=_s18fxTxt(o);if(b==="無效果")b="";
+    const x=[];if(fx.matkP18)x.push(`魔法攻擊+${Math.round(fx.matkP18*100)}%（戰鬥中）`);if(fx.burn18)x.push(`受到的灼傷傷害 -${Math.round(fx.burn18*100)}%`);
+    return [b].concat(x).filter(Boolean).join("、")};
+  const _s18bUnitP=bUnitP;
+  bUnitP=function(s,pos){const u=_s18bUnitP.apply(this,arguments),eb=equipBonus(s);
+    if(eb.matkP18>0)u.matk=Math.round(u.matk*(1+eb.matkP18));if(eb.burn18>0)u.gog18=1;return u}}
+
+/* ===== 畫面：特效圖集、測驗卡、狀態圖示 ===== */
+const S18_FX=["l18_quiz","l18_burn","l18_acid","l18_lock","l18_rib","l18_spin"];
+if(typeof document!=="undefined"&&document.head){
+  const sz={l18_quiz:[13,-14],l18_burn:[12,-6],l18_acid:[12,-6],l18_lock:[12,-6],l18_rib:[12,-6],l18_spin:[16,-6]};
+  let c=S18_FX.map((k,i)=>{const y=(i/5*100).toFixed(3);return `@keyframes l18r${i}{from{background-position:0 ${y}%;opacity:1}90%{opacity:1}to{background-position:100% ${y}%;opacity:0}}.asfx.${k}{background-image:url(assets/fx/lab18_fx.png);background-size:800% 600%;animation-name:l18r${i};image-rendering:pixelated;mix-blend-mode:normal;opacity:0;animation-fill-mode:forwards;top:calc(var(--by,58%) + var(--u)*${sz[k][1]});translate:-50% -50%;width:calc(var(--u)*${sz[k][0]});height:auto;aspect-ratio:389/408}`}).join("");
+  c+=`.bu.s18dz .bbody{filter:grayscale(.5) brightness(.85)}.q18q{font-size:22px;line-height:1.45;text-align:center;margin:4px 6px 10px;font-weight:700}`;
+  const st=document.createElement("style");st.textContent=c;document.head.appendChild(st)}
+if(typeof bUnitHtml==="function"){const _s18uh=bUnitHtml;bUnitHtml=function(u){let h=_s18uh.apply(this,arguments);if(s18isBoss(u)&&u.s18stun&&!u.dead)h=h.replace('class="bu ','class="bu s18dz ');return h}}
+if(typeof pBattle==="function"){
+  const _s18pB=pBattle;
+  pBattle=function(){
+    _s18pB.apply(this,arguments);
+    try{const R=S.run,m=$("#modal");if(!R||!m||R.stage!==S18_ID)return;const bb=m.querySelector(".bg-battle");if(!bb)return;
+      const Q=R.q18;if(!Q)return;
+      if(Q.st==="ask"&&s18Auto(R)){const ok=Math.random()<S18.AUTO_P;Q.st="show";if(_q18T){clearTimeout(_q18T);_q18T=0}
+        bLog(`已開啟自動，實驗小測驗由系統判定：${ok?"答對":"答錯"}。`);s18Resolve(bUnit(Q.bid),ok,"（自動判定）");R.q18=null;bHold(R);return}
+      const left=Math.max(0,Q.t0+Q.dur-Date.now());
+      if(Q.st==="ask"&&!_q18T)_q18T=setTimeout(()=>{_q18T=0;if(S.run===R&&R.q18===Q&&Q.st==="ask")s18Answer(R,-1)},left+50);
+      if(Q.st==="show"&&!_q18T)_q18T=setTimeout(()=>{_q18T=0;if(S.run===R&&R.q18===Q&&Q.st==="show"){s18Done(R);render()}},15000);
+      const asked=Q.st==="ask",b=bUnit(Q.bid),p2=b&&b.key==="bone18";
+      const ob=Q.opts.map((o,i)=>`<button ${asked?`data-act="b-q18" data-i="${i}"`:"disabled"} class="${!asked&&i===Q.a?"ok":!asked&&i===Q.pick?"ng":""}">${esc(o)}</button>`).join("");
+      const hint=p2?`答對：骨骼標本暈眩一次＋掉 ${S18.RIB_OK} 根肋骨（不會打到我方）　答錯或超時：全隊受到傷害＋行動延後＋它撿回 ${S18.RIB_NG} 根`
+        :`答對：人體模型暈眩一次＋全隊造成傷害 +${Math.round(S18.UP*100)}%　答錯或超時：全隊受到傷害＋下一次行動延後`;
+      const res=asked?`<div class="q16t"><i style="animation-duration:${(Q.dur/1000).toFixed(1)}s;animation-delay:-${((Date.now()-Q.t0)/1000).toFixed(2)}s"></i></div><div class="q16m">${hint}</div>`
+        :`<div class="q16r ${Q.ok?"ok":"ng"}">${Q.ok?"⭕ 答對了！":Q.pick===-1?"⏰ 時間到！":"❌ 答錯了…"}${Q.ok?"":`　正確答案：${esc(Q.opts[Q.a])}`}</div><div class="q16e">💡 ${esc(Q.ex)}</div><div class="q16go"><button class="btn good" data-act="b-q18go">繼續戰鬥</button></div>`;
+      bb.insertAdjacentHTML("beforeend",`<div class="q16w" role="dialog" aria-modal="true" aria-label="實驗小測驗"><div class="q16c"><div class="q16h"><span>🔬 實驗小測驗・${Q.tf?"是非題":"選擇題"}</span><span>${asked?`限時 ${Q18.TIME} 秒`:""}</span></div><div class="q17em">${Q.em}</div><div class="q18q">${esc(Q.q)}</div><div class="q16o">${ob}</div>${res}</div></div>`)}catch(e){}}}
+{const _s18bA=bAct;bAct=function(a,d){
+  if(a==="b-q18"){const R=bR();if(R&&R.q18)s18Answer(R,+(d&&d.i));return}
+  if(a==="b-q18go"){const R=bR();s18Done(R);return}
+  return _s18bA.apply(this,arguments)}}
+{const _s18bTags=bTags;
+  bTags=function(u){
+    const base=_s18bTags.apply(this,arguments);if(!u||u.dead)return base;
+    let x="";const T=(typeof s15Tag==="function")?s15Tag:(svg,t,txt)=>`<i class="s15tag" title="${esc(t[0])}">${svg}${txt?`<span>${esc(txt)}</span>`:""}</i>`;
+    const SV=typeof S16_SVG!=="undefined"?S16_SVG:{UP:"",X:"",SL:""},R=bR();
+    if(u.s18up>0)x+=T(SV.UP,["答對加分",`造成的傷害 +${Math.round(S18.UP*100)}%，剩 ${u.s18up} 次行動。`],String(u.s18up));
+    if(u.s18slow)x+=T(SV.SL,["答錯了","這次的行動延後，行動後解除。"]);
+    if(u.side==="p"){
+      if(u.s18cor)x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#1d3a1d" stroke="#6fdc6f" stroke-width="1.4"/><path d="M8 7h8l-2 4v6a2 2 0 0 1-4 0v-6z" fill="#6fdc6f"/></svg>',["腐蝕",`物理防禦與魔法防禦降低 ${Math.round(S18.COR*u.s18cor.L*100)}%，剩 ${u.s18cor.n} 次行動。`],"×"+u.s18cor.L);
+      if(R&&R.s18lock===u.id&&s18ScopeAlive())x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#102a3a" stroke="#6fd0ff" stroke-width="1.4"/><circle cx="12" cy="12" r="5" fill="none" stroke="#6fd0ff" stroke-width="1.6"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5" stroke="#6fd0ff" stroke-width="1.4"/></svg>',["放大觀察",`被顯微鏡鎖定：受到敵人的傷害 +${Math.round(S18.LOCK*100)}%，直到顯微鏡全部倒下。`])}
+    if(u.side==="e"){
+      if(u.s18stun)x+=T(SV.X,["被問倒","下一次行動會跳過。"],"暈");
+      if(u.key==="bone18"&&!u.s18done)x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a2620" stroke="#f0e6c8" stroke-width="1.4"/><path d="M6 9q6-4 12 0M6 12.5q6-4 12 0M6 16q6-4 12 0" fill="none" stroke="#f0e6c8" stroke-width="1.6"/></svg>',
+        ["肋骨",`我方每次行動打到它，就噴 1 根肋骨打我方隨機一人，同時雙防降低一段。剩 ${S18.RIBS-(u.s18rib||0)} 根；丟完立即損失 ${Math.round(S18.COLLAPSE*100)}% 最大生命。目前雙防為原本的 ${(u.def/u.s18d0).toFixed(2)} 倍。`],String(S18.RIBS-(u.s18rib||0)));
+      if(u.key==="thermo18")x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#202a3a" stroke="#ffb070" stroke-width="1.4"/><rect x="10" y="4" width="4" height="12" rx="2" fill="'+(u.s18hot?"#ff6040":"#60b0ff")+'"/><circle cx="12" cy="17" r="3.5" fill="'+(u.s18hot?"#ff6040":"#60b0ff")+'"/></svg>',
+        ["冷熱型態",u.s18hot?"下一次是「高溫刺擊」：魔法傷害。":"下一次是「冰點刺擊」：物理傷害＋凍僵（行動延後）。"],u.s18hot?"熱":"冷");
+      if(u.key==="battery18"&&s18Bat()>1)x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a2610" stroke="#ffe060" stroke-width="1.4"/><path d="M13 3 6 13h5l-1 8 7-10h-5z" fill="#ffe060"/></svg>',["串聯",`場上有 ${s18Bat()} 顆電池：每多 1 顆其他電池，小怪傷害 +${Math.round(S18.SERIES*100)}%。`])}
     return base+x}}
 /* ---------- jail ---------- */
 const ORE={N:1,R:3,SR:5,SSR:20},FORGE={R:[5,20],SR:[20,100],SSR:[100,500]};
@@ -6661,7 +7030,7 @@ document.addEventListener("keydown",e=>{
    放在 core_act.js 的 load();render(); 之前（migrate 會把新技能補進 S.pool／skillSeed）。
    新機制：易傷（buf t:vuln）、防禦下降（buf t:defdn）、攻擊下降（buf t:atkdn）、冥想、Boss 偷竊（每場每位乞丐只擲一次）。
    包裝：bExec／bHit／bDeal／bEnd／bTags。偷竊在無盡之塔不生效。 */
-const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17"}};
+const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18"}};
 (function(){
   const RC={"普通":"N","稀有":"R","史詩":"SR","傳說":"SSR"},SPT=["增益","減益","控制","特殊"];
   /* [key,名稱,職業,稀有度,類型,耗魔,範圍,效果列,戰鬥效果 SKFX] 效果列：{t,pct?}；有 pct 的升級時加原值 20% */
@@ -7713,7 +8082,7 @@ const bslDur=()=>BSL_MS*(bAnK()||1);
    不顯示機率。滑鼠移上去（觸控裝置點一下）顯示跟背包一樣的裝備數值與效果提示框（gtile 的 data-tip）。
    做法：包 modal，標題是「探險洞窟」且內容有 stagecard 時，依關卡名稱找到該卡片的 <div class="stgo"> 前面插入預覽。
    新增限定掉落的關卡時，在下面 DROPVIEW 加一行（關卡 id：裝備 gid 或 gid 陣列）。 */
-const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"]};
+const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"]};
 /* V273：第十二關（tomb12）的神話裝備不顯示圖示：彩虹框＋淺灰黑液態玻璃神祕格（DROPVIEW 值 "@myth"） */
 (function(){const s=document.createElement("style");s.textContent=`.dropprev .gt.mq{position:relative;border:0;padding:2px;cursor:help;background:linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e);background-size:200% 100%;animation:mqrb 6s linear infinite,mqgl 3.2s ease-in-out infinite}.dropprev .mq i{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:9px;font-style:normal;font-size:20px;font-weight:700;color:rgba(255,255,255,.26);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 5px rgba(0,0,0,.55),inset 0 0 8px rgba(255,255,255,.08);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 0 6px rgba(255,255,255,.25)}.dropprev .mq i::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@keyframes mqrb{0%{background-position:0 0}100%{background-position:100% 0}}@keyframes mqgl{0%,100%{box-shadow:0 0 6px rgba(160,123,255,.35)}50%{box-shadow:0 0 12px rgba(79,195,255,.6)}}@keyframes mqsh{0%{left:-60%}55%,100%{left:130%}}@media (prefers-reduced-motion:reduce){.dropprev .mq,.dropprev .mq i::after{animation:none}}`;document.head.appendChild(s)})();
 (function(){const s=document.createElement("style");const RB="linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e)";s.textContent=`.stagecard .stcnt{display:inline-block;box-sizing:border-box;min-width:66px;text-align:center}.dropprev .gt.mq{width:50px;height:50px;border-radius:11px;box-shadow:0 0 8px rgba(255,190,120,.5)}.dropprev .mq .mqo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:9px;background:linear-gradient(160deg,#2b2540,#171326)}.dropprev .mq .mqf{display:block;width:40px;height:40px;padding:2px;border-radius:8px;background:${RB};background-size:200% 100%;animation:mqrb 6s linear infinite}.dropprev .mq .mqf u{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:6px;text-decoration:none;font-size:18px;font-weight:700;color:rgba(255,255,255,.28);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 4px rgba(0,0,0,.55)}.dropprev .mq .mqf u::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.dropprev .mq .mqf,.dropprev .mq .mqf u::after{animation:none}}`;document.head.appendChild(s)})();
@@ -7746,7 +8115,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
    注意：本檔在 load() 之後才執行，所以自己負責把新裝備補進 S.pool（mythSync，邏輯同 load() 內的 gearSeed 補種）。 */
 (function(){
   if(typeof GEARDEF==="undefined"||typeof GEARSET==="undefined"||typeof S==="undefined")return;
-  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17"],LV=200;
+  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18"],LV=200;
 
   /* ---------- ①稀有度 ---------- */
   if(!RAR.includes(MY))RAR.push(MY);   /* 抽卡的 weighted 迴圈用各自的權重表，沒有 MYTH 的權重，不會抽到；圖鑑排序靠 RAR.indexOf，所以要加進來 */
