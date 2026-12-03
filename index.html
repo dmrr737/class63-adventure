@@ -7095,6 +7095,94 @@ const G100={N:100,MUL:90};
     return _a(a,d)};
   window.GACHA100={cost};
 })();
+/* ===== V371 能力雷達圖 radar.js：覆蓋層，放在 gacha100.js 之後、load();render(); 之前 =====
+   旅店「角色資料」分頁的能力值下方加一張八角雷達圖＋評語（老師 2026-12-03 指定：畫戰鬥數值、換算比例、跟同等級比）。
+   ①基準＝同等級、同階的六個職業各做一個「標準角色」（能力點照 TESTCH 比例分配、不穿裝備），取平均。
+   ②每項比例 r＝自己÷基準；半徑用對數刻度：r＝1 在半徑 50%（虛線），r＝5 頂到外圈，r≤0.2 貼近中心。
+   暴擊率的基準至少算 20%（標準配點幾乎不加幸運，不設下限的話人人都是暴擊「頂尖」）。
+   ③評語：整體戰力＝跟「同職業同等級、標準配點、不穿裝備」比（主要項目的幾何平均，看得出裝備與配點的效果）、最強兩項、需要注意的弱項（物攻／魔攻只算主要那一種）、空裝備欄與未分配能力點提醒。
+   只包 statBlock（旅店角色資料分頁專用），其他畫面不受影響。調整數值改 RADAR。 */
+(function(){
+  const RADAR={K:5,MIN:.04,SIZE:300,CRIT_REF:.2,WEAK:.85};
+  const AX=[["hp","生命"],["atk","物攻"],["def","物防"],["spd","速度"],["crit","暴擊"],["mdef","魔防"],["matk","魔攻"],["mp","魔力"]];
+  const NAME={hp:"生命",mp:"魔力",atk:"物理攻擊",matk:"魔法攻擊",def:"物理防禦",mdef:"魔法防禦",spd:"速度",crit:"暴擊率"};
+  const FLAV={hp:"血量厚，很耐打。",def:"不怕物理攻擊，適合站前排保護隊友。",mdef:"不怕魔法攻擊，面對法系敵人很穩。",atk:"物理輸出強，是隊伍的主要火力。",matk:"魔法輸出強，技能傷害（或治療量）很高。",spd:"出手快，常常搶先行動。",crit:"常常打出暴擊，爆發力高。",mp:"魔力充足，能多放幾次技能。"};
+  const JOBS=["戰士","巫師","牧師","獵人","刺客","乞丐"];
+  const MAIN={戰士:"str",巫師:"int",牧師:"int",獵人:"agi",刺客:"agi",乞丐:"luk"};
+  const TIP={
+    hp:"生命偏低，盡量站後排，或多靠護盾、治療撐住。",
+    mp:"魔力偏少，大招放不了幾次，記得留魔力給關鍵時刻。",
+    atk:"物理攻擊偏低，打怪會比較慢，可以加力量／敏捷或換攻擊裝備。",
+    matk:"魔法攻擊偏低，技能傷害與治療量會受影響，可以加智力或換法系裝備。",
+    def:"物理防禦偏低，遇到近戰型敵人要小心，可以找有物防的裝備。",
+    mdef:"魔法防禦偏低，遇到會放魔法的 Boss 比較吃力，可以找有魔防的裝備。",
+    spd:"速度偏慢，出手次數比較少；敏捷、幸運或速度裝備能補。",
+    crit:"暴擊率偏低，幸運或飾品可以提升。"};
+  function stdAb(cls,L){
+    const tot=Math.max(0,(L-1)*PTS_PER_LV),c=(typeof TESTCH!=="undefined"&&TESTCH.find(x=>x.cls===cls))||{ab:{}},m=MAIN[cls]||"str",ab={str:0,int:0,agi:0,luk:0};
+    let u=0;for(const k in c.ab)if(k!==m){ab[k]=Math.round(tot*c.ab[k]/495);u+=ab[k]}
+    ab[m]=tot-u;return ab}
+  const cache={};
+  function ref(s){
+    const L=level(s),t=typeof promoTier==="function"?promoTier(s):0,key=L+"/"+t;
+    if(cache[key])return cache[key];
+    const o={};AX.forEach(([k])=>o[k]=0);
+    JOBS.forEach(j=>{const st=calcStats(Object.assign({},s,{cls:j,ab:stdAb(j,L),equip:{}}));AX.forEach(([k])=>o[k]+=(+st[k]||0)/JOBS.length)});
+    return cache[key]=o}
+  /* 同職業、同等級、同階、標準配點、不穿裝備（整體戰力用） */
+  function refJob(s){
+    const L=level(s),t=typeof promoTier==="function"?promoTier(s):0,key="J"+L+"/"+t+"/"+s.cls;
+    return cache[key]||(cache[key]=calcStats(Object.assign({},s,{ab:stdAb(s.cls,L),equip:{}})))}
+  const rad=r=>Math.max(RADAR.MIN,Math.min(1,.5+.5*Math.log(Math.max(r,1e-6))/Math.log(RADAR.K)));
+  const times=r=>Math.round(r*100)+"%";
+  const grade=r=>r>=2.5?["頂尖","#ffd36b"]:r>=1.5?["優秀","#8fe08a"]:r>=.9?["普通","#cfd6e6"]:r>=.5?["偏弱","#ffb36b"]:["很弱","#ff7f7f"];
+  function data(s){
+    const st=calcStats(s),R=ref(s),r={};
+    AX.forEach(([k])=>{const b=k==="crit"?Math.max(R[k],RADAR.CRIT_REF):R[k];r[k]=b>0?(+st[k]||0)/b:1});
+    return{st,R,r}}
+  function svg(r){
+    const W=RADAR.SIZE,C=W/2,RR=W*.34,n=AX.length;
+    const pt=(i,f)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[C+Math.cos(a)*RR*f,C+Math.sin(a)*RR*f]};
+    const poly=f=>AX.map((_,i)=>pt(i,typeof f==="function"?f(i):f).map(v=>v.toFixed(1)).join(",")).join(" ");
+    const rings=[.25,.75,1].map(f=>`<polygon points="${poly(f)}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1"/>`).join("");
+    const spokes=AX.map((_,i)=>{const[x,y]=pt(i,1);return `<line x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.14)" stroke-width="1"/>`}).join("");
+    const base=`<polygon points="${poly(.5)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    const me=`<polygon points="${poly(i=>rad(r[AX[i][0]]))}" fill="rgba(217,182,103,.32)" stroke="var(--g-gold,#d9b667)" stroke-width="2.5" stroke-linejoin="round"/>`;
+    const dots=AX.map(([k],i)=>{const[x,y]=pt(i,rad(r[k]));return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${grade(r[k])[1]}" stroke="#222" stroke-width="1"/>`}).join("");
+    const labs=AX.map(([k,lab],i)=>{const[x,y]=pt(i,1.24),anc=Math.abs(x-C)<4?"middle":x>C?"start":"end",[,col]=grade(r[k]);
+      const dy=y<C-4?-4:y>C+4?12:4;
+      return `<text x="${x.toFixed(1)}" y="${(y+dy-7).toFixed(1)}" text-anchor="${anc}" font-size="15" font-weight="700" fill="var(--g-ink,#eee)">${lab}</text><text x="${x.toFixed(1)}" y="${(y+dy+8).toFixed(1)}" text-anchor="${anc}" font-size="13" fill="${col}">${times(r[k])}</text>`}).join("");
+    return `<svg class="rdr-svg" viewBox="-30 -6 ${W+60} ${W+12}" role="img" aria-label="能力雷達圖">${rings}${spokes}${base}${me}${dots}${labs}</svg>`}
+  function comment(s,r){
+    const phys=r.atk>=r.matk,off=phys?"matk":"atk";
+    const keys=AX.map(([k])=>k).filter(k=>k!==off);
+    const J=refJob(s),st=calcStats(s);
+    const gm=Math.exp(keys.reduce((a,k)=>{const b=J[k];return a+Math.log(Math.max(b>0?(+st[k]||0)/b:1,.01))},0)/keys.length);
+    const [g,col]=gm>=1.7?["頂尖","#ffd36b"]:gm>=1.3?["優秀","#8fe08a"]:gm>=.9?["標準","#cfd6e6"]:gm>=.6?["偏弱","#ffb36b"]:["很弱","#ff7f7f"];
+    const sorted=keys.slice().sort((a,b)=>r[b]-r[a]);
+    const top=sorted.slice(0,2).filter(k=>r[k]>=1.2);
+    const weak=sorted.slice().reverse().filter(k=>r[k]<RADAR.WEAK).slice(0,2);
+    const out=[];
+    out.push(`<b>整體戰力：</b><span style="color:${col};font-weight:700">${g}</span>，約為「同職業同等級、標準配點、沒穿裝備」的 <b>${times(gm)}</b>。`);
+    out.push(top.length?`🌟 <b>最強項：</b>${top.map(k=>`${NAME[k]}（${times(r[k])}）`).join("、")}。${FLAV[top[0]]}`
+      :`目前沒有特別突出的項目，各項都還在同等級基準附近。`);
+    if(weak.length)out.push(`⚠️ <b>需要注意：</b>${weak.map(k=>TIP[k]).join("")}`);
+    else out.push(`✅ 沒有明顯的弱點，能力分布很平均。`);
+    out.push(`<span class="muted">${NAME[off]}低是正常的，${s.cls||"這個職業"}主要靠${phys?"物理":"魔法"}攻擊。</span>`);
+    const eq=s.equip||{},emp=(typeof SLOT!=="undefined"?Object.keys(SLOT):[]).filter(k=>!eq[k]||!S.pool.some(p=>p.id===eq[k])).length;
+    if(emp)out.push(`💡 還有 <b>${emp}</b> 個裝備欄空著，穿上裝備能讓多角形明顯變大。`);
+    if(s.pts>0)out.push(`💡 還有 <b>${s.pts}</b> 點能力點沒分配。`);
+    return out.map(t=>`<li>${t}</li>`).join("")}
+  function radarBlock(s){
+    try{const{r}=data(s);
+      return `<div class="rdr"><h3 style="margin:10px 0 2px">能力分布</h3><div class="rdr-in">${svg(r)}<ul class="rdr-c">${comment(s,r)}</ul></div><p class="muted rdr-note">虛線＝同等級基準（Lv.${level(s)}、同階，六個職業用標準配點、不穿裝備的平均）。百分比＝自己的數值是基準的多少（100%＝跟基準一樣）；暴擊率的基準至少算 20%。</p></div>`}
+    catch(e){console.warn("radar",e);return ""}}
+  if(!document.getElementById("rdr-css")){const st=document.createElement("style");st.id="rdr-css";
+    st.textContent=`.rdr-in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}.rdr-svg{width:100%;max-width:330px;flex:0 0 auto;overflow:visible}.rdr-c{flex:1;min-width:220px;margin:0;padding-left:18px;line-height:1.6}.rdr-c li{margin:3px 0}.rdr-note{font-size:12px;margin:4px 0 8px}`;
+    document.body.appendChild(st)}
+  if(typeof statBlock==="function"){const _sb=statBlock;statBlock=function(s){return _sb.apply(this,arguments)+radarBlock(s)}}
+  window.RADAR=Object.assign(RADAR,{ref,data,block:radarBlock});
+})();
 load();render();
 
 /* ===== 平衡修正（V237）：覆蓋層，接在 core_act.js 之後（最後載入） =====
