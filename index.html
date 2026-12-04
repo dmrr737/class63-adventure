@@ -7832,6 +7832,8 @@ const G100={N:100,MUL:90};
    （.bscene，無盡之塔另含房間圖 .twroom）往上移。同一場戰鬥、同一視窗大小只會越移越高，
    不會每回合跟著面板高度或狀態圖示數量上下跳；最多移 BFIT.MAX（畫面高度比例）。
    直式畫面（寬≤高）另有一套排版，不處理。
+   （V379）只在我方選擇行動（R.phase==="cmd"）時量：王關敵人行動時面板會列出很長的「對象」文字、勝利結算面板更高，
+   之前會被當成重疊，把整個戰場推到上限 30%（老師回報第十九關王關角色和敵人跑太上面）。
    （V376）順便隱藏戰鬥左下角的四階／五階被動列（.p4bt，passive4.js／passive5.js 插入的），面板變矮。 */
 (function(){
   const BFIT={GAP:6,MAX:.3};let lastR=null,lastK="",lift=0;
@@ -7845,7 +7847,8 @@ const G100={N:100,MUL:90};
     if(W<=H){put(m,0);return}
     let top=Infinity;for(let e=sp.nextElementSibling;e;e=e.nextElementSibling){const r=e.getBoundingClientRect();if(r.height>0)top=Math.min(top,r.top)}
     let bot=-Infinity;sc.querySelectorAll(".bu:not(.dead) .binfo").forEach(e=>{const r=e.getBoundingClientRect();if(r.height>0)bot=Math.max(bot,r.bottom)});
-    if(top<Infinity&&bot>-Infinity){const cur=parseFloat(sc.style.bottom)||0,need=Math.ceil(bot+cur+BFIT.GAP-top);
+    const R=S.run,meas=R&&!R.over&&R.phase==="cmd";/* V379：只在我方選擇行動時量（敵人行動時的文字面板、結算畫面會很高，量了會把戰場推到上限） */
+    if(meas&&top<Infinity&&bot>-Infinity){const cur=parseFloat(sc.style.bottom)||0,need=Math.ceil(bot+cur+BFIT.GAP-top);
       lift=Math.min(Math.max(lift,need,0),Math.round(H*BFIT.MAX))}
     put(m,lift)}catch(e){console.warn("[bfit]",e)}}
   if(typeof pBattle==="function"){const _pt=pBattle;pBattle=function(){_pt.apply(this,arguments);fit();requestAnimationFrame(fit);setTimeout(fit,400)}}/* 其他覆蓋層可能在重畫後才補上狀態圖示，所以晚一點再量一次 */
