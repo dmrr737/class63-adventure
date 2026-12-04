@@ -589,6 +589,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--g-gold);outline:0;box
 <script src="assets/pack/icons15.js"></script><script src="assets/pack/icons16.js"></script>
 <script src="assets/pack/icons17.js"></script>
 <script src="assets/pack/icons18.js"></script>
+<script src="assets/pack/icons19.js"></script>
 <script>
 const IP=p=>(window.ICONPACK&&window.ICONPACK[p])||p;
 "use strict";
@@ -6678,6 +6679,277 @@ if(typeof pBattle==="function"){
         ["冷熱型態",u.s18hot?"下一次是「高溫刺擊」：魔法傷害。":"下一次是「冰點刺擊」：物理傷害＋凍僵（行動延後）。"],u.s18hot?"熱":"冷");
       if(u.key==="battery18"&&s18Bat()>1)x+=T('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a2610" stroke="#ffe060" stroke-width="1.4"/><path d="M13 3 6 13h5l-1 8 7-10h-5z" fill="#ffe060"/></svg>',["串聯",`場上有 ${s18Bat()} 顆電池：每多 1 顆其他電池，小怪傷害 +${Math.round(S18.SERIES*100)}%。`])}
     return base+x}}
+/* ===== 第十九關・花花世界（art19）（V377）=====
+   設計見 91（老師 12/4 定案：美勞、Boss 梵谷向日葵畫→菊花偽裝、不出測驗、二階段「再次偽裝」愈機車愈好、假畫留一點破綻）；
+   素材在 GitHub 分支 art-s19（本機 Claude Code，commit 1ac224e）。放在 stage18.js 之後、jail 之前載入。
+   沿用 stage16.js 的圖集（row／rows）與 s16Tg／s16Normal／s16Attack。小怪機制看敵人 key（規則 8）；最後一波有 boss 欄位（規則 14）。
+   老師 12/4：前面幾關的怪傷害偏低、速度偏慢（第十八關被 300 等的學生輾過去），所以本關攻擊與速度明顯拉高。
+   【流程】7 波：1～5 隨機美勞用品 → 6 固定 水彩筆、剪刀、黏土、調色盤 → 7 Boss「向日葵畫」（生命歸零不倒下，回滿血變「菊花」）。
+   【小怪】水彩筆（魔法＋染色：下一次受到的傷害 +20%）、剪刀（2 段）、膠水（延後 30%）、蠟筆（打後排）、
+     黏土（倒下分裂成 2 團小黏土，各有黏土 15% 生命）、調色盤（補血或「混色」：讓一隻小怪下一擊打目標較弱的防禦並 +20%）。
+   【Boss】一階段 sun19：第 1、4、7…次向日葵機關槍（15 發隨機）、第 3、6…次花瓣旋風（全體魔法）、其餘花莖鞭打。
+     二階段 mum19：第 1、4、7…次「再次偽裝」：躲回畫裡，場上變 3 幅一樣的畫（位置每次洗牌），真身 key＝hide19、假畫 fake19；
+     單體打到假畫＝假畫破掉＋顏料反擊（Boss 物攻 120%）＋Boss 回復 3% 最大生命；單體打到真身＝現身＋暈眩一次＋2 次行動受傷 +30%；
+     全體攻擊＝現身但不暈眩不易傷，打破的假畫不反擊；沒被找到就在下一次行動「畫中偷襲」（20 發）後現身。破綻：真身每約 4 秒輕晃一下。
+     其餘行動依序 菊花連射（20 發）→ 花瓣旋風 → 菊瓣斬。
+   【掉落】限定傳說「金色調色盤」（飾品，整隊 2%）：物攻、魔攻 +10%（戰鬥中）；連彩（普攻與單體技能 25% 追加 3 段，每段 15%）；
+     保護色（每場前 2 次受到的單體攻擊閃避）。神話裝備照 DROP_ST。 */
+const S19={
+  BOSS_HP:6000,WHIP:170,PETAL:130,GUN_N:15,GUN_M:15,
+  P2_PETAL:140,SLASH:190,GUN2_N:20,GUN2_M:14,HIDE_EVERY:3,SPLASH:120,HEAL:.03,VUL:.3,VUL_N:2,
+  BRUSH_M:120,DYE:.2,SCIS_M:70,GLUE_M:90,GLUE_PUSH:.3,CRAY_M:120,CLAY_M:110,CLAYB_M:60,CLAYB_HP:.15,PAL_HEAL:.15,PAL_LOW:.7,MIX:.2,
+  DROP_P:.02,PAL_ATK:.1,PAL_P:.25,PAL_N:3,PAL_M:.15,PAL_DODGE:2
+};
+const S19_ID="art19",S19_MOBS=["brush19","scissor19","glue19","crayon19","clay19","palette19"];
+const s19isBoss=u=>!!u&&u.side==="e"&&(u.key==="sun19"||u.key==="mum19"||u.key==="hide19");
+const S19_ACT=(n,kind,range,mult,o)=>Object.assign({n,kind,range,mult,cost:0,w:1},o||{});
+/* 圖集（本機回報）：小怪格 363×466（7 列，內容底邊離格底 8），Boss 格 334×485（3 列：sun19、mum19、fake19） */
+const S19_TOP=[8,12,35,99,109,184,151];
+const S19_MOB=(row,disp)=>{const ty=Math.max(0,S19_TOP[row]/466-.03);return{src:"assets/enemy/art19_mob.png",n:8,w:363,h:466,disp,lift:0,fps:6,row,rows:7,ty,tf:Math.min(.72,1-ty)}};
+const S19_BIMG=(row,disp,ty)=>({src:"assets/enemy/art19_boss.png",n:8,w:334,h:485,disp,lift:0,fps:6,row,rows:3,ty:ty||.01,tf:.55});
+Object.assign(ENEMYDEF,{
+  sun19:{s19:1,n:"向日葵畫",role:"獵人",boss:true,col:"#e0b020",img:S19_BIMG(0,19),hp:S19.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:360,mpGain:0,nfx:"a19_seed",
+    acts:[S19_ACT("花莖鞭打","phys","任意單體",S19.WHIP,{fx:"a19_cut"}),
+          S19_ACT("花瓣旋風","magic","全體敵人",S19.PETAL,{fx:"a19_petal",big:true})]},
+  mum19:{s19:1,n:"菊花",role:"獵人",boss:true,col:"#e08a20",img:S19_BIMG(1,19),hp:S19.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:360,mpGain:0,nfx:"a19_seed",
+    acts:[S19_ACT("花瓣旋風","magic","全體敵人",S19.P2_PETAL,{fx:"a19_petal",big:true}),
+          S19_ACT("菊瓣斬","phys","任意單體",S19.SLASH,{fx:"a19_cut"})]},
+  hide19:{s19:1,n:"？？？",role:"獵人",boss:true,col:"#e08a20",img:S19_BIMG(2,15,.05),hp:S19.BOSS_HP,mp:0,atk:80,matk:80,def:90,mdef:90,spd:360,mpGain:0,nfx:"a19_seed",acts:[]},
+  fake19:{s19:1,n:"？？？",role:"獵人",col:"#e08a20",img:S19_BIMG(2,15,.05),hp:1,mp:0,atk:0,matk:0,def:0,mdef:0,spd:1,mpGain:0,nfx:"a19_seed",acts:[]},
+  brush19:{s19:1,s19m:1,n:"水彩筆",role:"巫師",nfx:"a19_paint",col:"#3a7bd5",img:S19_MOB(0,12),hp:200,mp:100,atk:0,matk:54,def:16,mdef:30,spd:300,mpGain:20,
+    acts:[S19_ACT("水彩潑灑","magic","任意單體",S19.BRUSH_M,{fx:"a19_paint"})]},
+  scissor19:{s19:1,s19m:1,n:"剪刀",role:"刺客",nfx:"a19_cut",col:"#d04040",img:S19_MOB(1,12),hp:190,mp:100,atk:56,matk:0,def:16,mdef:18,spd:380,mpGain:20,
+    acts:[S19_ACT("喀嚓兩刀","phys","任意單體",S19.SCIS_M,{fx:"a19_cut",hits:2})]},
+  glue19:{s19:1,s19m:1,n:"膠水",role:"乞丐",nfx:"a19_glue",col:"#e8e8e8",img:S19_MOB(2,12),hp:220,mp:100,atk:50,matk:0,def:22,mdef:22,spd:290,mpGain:20,
+    acts:[S19_ACT("黏住","phys","任意單體",S19.GLUE_M,{fx:"a19_glue"})]},
+  crayon19:{s19:1,s19m:1,n:"蠟筆",role:"獵人",nfx:"a19_cut",col:"#40a040",img:S19_MOB(3,12),hp:200,mp:100,atk:56,matk:0,def:18,mdef:20,spd:330,mpGain:20,
+    acts:[S19_ACT("蠟筆突刺","phys","後排單體",S19.CRAY_M,{fx:"a19_cut"})]},
+  clay19:{s19:1,s19m:1,n:"黏土",role:"戰士",nfx:"grav_slam",col:"#d08040",img:S19_MOB(4,12),hp:320,mp:100,atk:52,matk:0,def:50,mdef:36,spd:270,mpGain:20,
+    acts:[S19_ACT("黏土拳","phys","前排單體",S19.CLAY_M,{fx:"grav_slam"})]},
+  clayb19:{s19:1,s19m:1,n:"小黏土",role:"戰士",nfx:"grav_slam",col:"#d08040",img:S19_MOB(5,12),hp:50,mp:100,atk:52,matk:0,def:30,mdef:24,spd:270,mpGain:20,
+    acts:[S19_ACT("黏土撞擊","phys","前排單體",S19.CLAYB_M,{fx:"grav_slam"})]},
+  palette19:{s19:1,s19m:1,n:"調色盤",role:"牧師",nfx:"a19_splash",col:"#c09050",img:S19_MOB(6,12),hp:210,mp:100,atk:0,matk:48,def:20,mdef:34,spd:300,mpGain:20,
+    acts:[S19_ACT("顏料彈","magic","任意單體",100,{fx:"a19_splash"})]}
+});
+STAGES.push({
+  id:S19_ID,lv:340,scale:{hp:130,atk:770,def:6},mscale:{hp:170,atk:320,def:30},name:"第十九關・花花世界",
+  bg:"assets/bg/battle/bg19.jpg",by:74,
+  waveScale:{hp:.16,atk:.12,def:.06},
+  reward:{gold:950,goldStep:190,xp:4800,xpStep:960,bossMult:3},
+  waves:[
+    {t:"fight",pool:["brush19","glue19","crayon19","clay19"],n:[3,3]},
+    {t:"fight",pool:["scissor19","palette19","brush19","clay19"],n:[3,3]},
+    {t:"fight",pool:S19_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S19_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S19_MOBS.slice(),n:[4,4]},
+    {t:"fight",pool:["brush19","scissor19","clay19","palette19"],n:[4,4],fixed:["clay19","scissor19","brush19","palette19"],pos:[0,1,2,3]},
+    {t:"boss",boss:"sun19",pool:["sun19"],n:[1,1],fixed:["sun19"],pos:[0]}
+  ]
+});
+if(typeof BADGEIMG!=="undefined")BADGEIMG.add(S19_ID);/* 徽章圖 assets/icons/badge/art19.png（icons19.js） */
+
+/* ---------- 出場：固定陣容（第 6、7 波） ---------- */
+const _s19bSpawn=bSpawn;
+bSpawn=function(){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage),w=g&&g.waves[R.wave];
+  if(!g||g.id!==S19_ID)return _s19bSpawn.apply(this,arguments);
+  R.s14x=null;
+  if(!w||!w.fixed)return _s19bSpawn.apply(this,arguments);
+  R.units=R.units.filter(u=>u.side==="p");
+  w.fixed.forEach((k,i)=>{const u=bUnitE(k,w.pos[i],R.wave,g);R.units.push(u)});
+  R.units.forEach(u=>{u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null});
+  bLog(`第 ${R.wave+1} 波：${w.fixed.map(k=>ENEMYDEF[k].n).join("、")} 出現了！`);
+  if(w.t==="boss")bLog("牆上那幅向日葵畫裡，一朵花慢慢把莖伸出了畫框，咧嘴一笑：「歡迎光臨我的花花世界～」");
+  if(typeof bApplySeals==="function")bApplySeals()};
+
+/* ---------- 共用 ---------- */
+const s19Mob=u=>!!u&&u.side==="e"&&!!(ENEMYDEF[u.key]&&ENEMYDEF[u.key].s19m);
+const s19Real=()=>{const R=bR();return R&&R.units.find(u=>u.side==="e"&&!u.dead&&s19isBoss(u))};
+function s19Push(t,p){if(t&&!t.dead)t.av+=bSpdAv(t)*p}
+function s19Phase2(t){
+  const d=ENEMYDEF.mum19;t.key="mum19";t.name=d.n;t.hp=t.hpMax;t.sh=0;t.bn=null;t.dots=null;t.s19n=0;t.s19stun=0;t.s19vul=0;t.s19rot=0;
+  bFx(t,"畫皮剝落","dmg");bFx(t,"生命回滿","heal");
+  bLog(`向日葵畫的畫布嘶啦一聲裂開……原來那根本不是向日葵，而是一朵偽裝的「菊花」！它整株離開畫框，生命回滿！`)}
+/* 玩家一次行動內的狀態（bExec 深度計數，最外層結束時處理） */
+let S19D=0,S19CUR=null;
+function s19Clean(R){R.units=R.units.filter(u=>u.key!=="fake19")}
+function s19Reveal(b,good){
+  const R=bR();if(!b||b.key!=="hide19")return;
+  b.key="mum19";b.name=ENEMYDEF.mum19.n;b.pos=0;s19Clean(R);R.s14x=null;R.s19hid=0;
+  if(b.dead)return;
+  if(good){b.s19stun=1;b.s19vul=S19.VUL_N;bFx(b,"被找到了！","dmg");bLog(`找到了！真正的菊花被揪了出來，嚇得愣住（下一次行動跳過），接下來 ${S19.VUL_N} 次行動內受到的傷害 +${Math.round(S19.VUL*100)}%！`)}
+  else{bFx(b,"現身","sh");bLog(`菊花被打出了畫框，現身了。`)}}
+function s19After(){
+  const R=bR();if(!R||!R.units)return;
+  const P=R.s19pen||[];R.s19pen=[];
+  const b=s19Real();
+  P.forEach(id=>{const a=bUnit(id),bb=s19Real();if(!a||a.dead||!bb)return;
+    const c0=bb.crit;bb.crit=0;let v=0;try{v=bHit(bb,a,bAtkV(bb,"atk")*S19.SPLASH/100,{k:"dmg",src:"atk",m:S19.SPLASH,s19sp:1})}finally{bb.crit=c0}
+    (R.cnt=R.cnt||[]).push(a.id);
+    const h=Math.min(bb.hpMax-bb.hp,Math.round(bb.hpMax*S19.HEAL));bb.hp+=h;if(h>0)bFx(bb,"+"+h,"heal");
+    bLog(`${a.name} 打到的是假畫！畫布炸開一大片顏料反擊，造成 ${v} 點傷害；菊花在畫裡偷笑，回復了 ${h} 點生命。`)});
+  if(R.s19rev){const g=R.s19rev;R.s19rev=null;s19Reveal(s19Real(),g.good)}
+  if(R.s19hid&&b&&b.key==="hide19"&&!R.units.some(u=>u.key==="fake19"&&!u.dead)){/* 假畫都破了：只剩真身 */s19Reveal(b,false)}}
+
+/* ---------- 傷害修正 ---------- */
+const _s19bExec=bExec;
+bExec=function(a,fx,range,lm,targets,pre){
+  const prev=S19CUR;S19CUR={a,single:SINGLE.has(range)&&!(fx&&fx.rnd),dmg:fx&&fx.k==="dmg"};S19D++;
+  const pal=a&&a.side==="p"&&a.pal19&&fx&&fx.k==="dmg"&&SINGLE.has(range)&&!fx.rnd&&targets&&targets.length===1?targets[0]:null,pv=pal?pal.hp+pal.sh:0;
+  let r;try{r=_s19bExec.apply(this,arguments)}finally{S19D--;S19CUR=prev}
+  if(pal&&!pal.dead&&pal.side!==a.side&&!a.dead&&Math.random()<S19.PAL_P){const dealt=pv-(pal.hp+pal.sh);
+    if(dealt>0){const v=Math.max(1,Math.floor(dealt*S19.PAL_M));let n=0;for(let i=0;i<S19.PAL_N&&!pal.dead;i++){bDeal(a,pal,v,false);n++}
+      bLog(`金色調色盤「連彩」：${a.name} 追加 ${n} 段顏料，每段 ${v} 點傷害！`)}}
+  if(!S19D)s19After();
+  return r};
+const _s19bHit=bHit;
+bHit=function(a,t,raw,fx){
+  if(!(a&&t&&raw>0))return _s19bHit.apply(this,arguments);
+  /* 金色調色盤「保護色」：每場前 2 次受到的敵方單體攻擊閃避 */
+  if(t.side==="p"&&a.side==="e"&&t.pal19dg>0&&S19CUR&&S19CUR.a===a&&S19CUR.single){t.pal19dg--;bFx(t,"閃避","miss");bLog(`${t.name} 的「保護色」讓攻擊撲了空！（剩 ${t.pal19dg} 次）`);return 0}
+  if(t.side==="e"&&t.s19vul>0&&s19isBoss(t))raw*=1+S19.VUL;
+  if(a.side==="e"&&t.side==="p"&&t.s19dye){raw*=1+S19.DYE;t.s19dye=0}
+  if(a.s19mix&&t.side==="p"){raw*=1+S19.MIX;const td=t.def||0,tm=Number.isFinite(t.mdef)?t.mdef:td;fx=Object.assign({},fx,{dsrc:tm<td?"matk":"atk"})}
+  return _s19bHit.call(this,a,t,raw,fx)};
+const _s19bDeal=bDeal;
+bDeal=function(src,t,d,crit,tag){
+  if(t&&!t.dead&&t.side==="e"&&t.key==="sun19"&&d>0){
+    const ab=Math.min(t.sh,d);if(t.hp-(d-ab)<=0){t.sh-=ab;t.hp=0;bFx(t,(crit?"暴擊 ":"")+"-"+d,crit?"crit":"dmg");s19Phase2(t);return d}}
+  if(t&&!t.dead&&t.key==="fake19"){
+    if(!(d>0))return 0;
+    bFx(t,(crit?"暴擊 ":"")+"-"+d,crit?"crit":"dmg");t.hp=0;t.dead=true;t.sh=0;bLog(`${t.name} 被打破了……是假畫！`);
+    const R=bR();if(src&&src.side==="p"&&S19D>0&&S19CUR&&S19CUR.single&&S19CUR.a===src)(R.s19pen=R.s19pen||[]).push(src.id);
+    return d}
+  if(t&&!t.dead&&t.key==="hide19"&&src&&src.side==="p"&&d>0&&S19D>0){const R=bR(),good=!!(S19CUR&&S19CUR.single&&S19CUR.a===src);if(!R.s19rev||good)R.s19rev={good}}
+  return _s19bDeal.apply(this,arguments)};
+const _s19bDie=bDie;
+bDie=function(t){
+  const r=_s19bDie.apply(this,arguments);
+  try{const R=bR();
+    if(t&&t.side==="e"&&t.key==="hide19"){t.key="mum19";t.name=ENEMYDEF.mum19.n;s19Clean(R);R.s14x=null;R.s19hid=0}
+    if(t&&t.side==="e"&&t.key==="clay19"&&!t.s19split){t.s19split=1;s19Split(t)}}catch(e){console.warn("[s19]",e)}
+  return r};
+function s19Split(t){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage)||STAGES.find(x=>x.id===S19_ID),used=new Set(R.units.filter(u=>u.side==="e"&&!u.dead).map(u=>u.pos));
+  const free=[t.pos].concat([0,1,2,3].filter(p=>p!==t.pos)).filter(p=>!used.has(p)).slice(0,2);if(!free.length)return;
+  const hp=Math.max(1,Math.round(t.hpMax*S19.CLAYB_HP)),L=[];
+  free.forEach(p=>{R.s19c=(R.s19c||0)+1;const u=bUnitE("clayb19",p,R.wave,g);u.id="e"+p+"c"+R.s19c;u.hp=u.hpMax=hp;u.av=bSpdAv(u);
+    u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null;R.units.push(u);L.push(u)});
+  bLog(`${t.name} 被打扁後啪的一聲分裂成 ${L.length} 團小黏土！`)}
+const _s19bEnd=bEnd;
+bEnd=function(a){
+  if(a){if(a.side==="e"&&a.s19mix&&!a.s19mixNew)a.s19mix=0;a.s19mixNew=0;if(a.side==="e"&&s19isBoss(a)&&a.s19vul>0&&!a.s19vulNew)a.s19vul--;a.s19vulNew=0}
+  return _s19bEnd.apply(this,arguments)};
+
+/* ---------- 敵人行動 ---------- */
+const _s19bEnemyAct=bEnemyAct;
+bEnemyAct=function(a){const d=a&&a.side==="e"&&ENEMYDEF[a.key];if(d&&d.s19)return s19Act(a);return _s19bEnemyAct.apply(this,arguments)};
+function s19Act(a){
+  const R=bR();R.fx=[];a.n=(a.n||0)+1;
+  if(a.key==="fake19"){a.av=1e9;bEnd(a);return}
+  if(s19isBoss(a))return s19Boss(a);
+  const d=ENEMYDEF[a.key];
+  switch(a.key){
+    case"brush19":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;t.s19dye=1;bFx(t,"染色","dmg");bLog(`${t.name} 被潑了一身水彩：下一次受到的傷害 +${Math.round(S19.DYE*100)}%！`)}));
+    case"scissor19":{const act=d.acts[0],fx={k:"dmg",src:"atk",m:act.mult,hits:2},tg=s16Tg(a,act.range,fx);if(!tg.length){bEnd(a);return}
+      bExec(a,fx,act.range,1,tg);bAnim(a,act.n,fx,act.range,tg,act.fx,null);R.res=bSummary(a,act.n,tg);bEnd(a);return}
+    case"glue19":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(!t.dead){s19Push(t,S19.GLUE_PUSH);bFx(t,"黏住","dmg");bLog(`${t.name} 被膠水黏住了，行動延後！`)}}));
+    case"crayon19":case"clay19":case"clayb19":return s16Attack(a,d.acts[0]);
+    case"palette19":{
+      const M=bAlive("e").filter(s19Mob),low=M.filter(u=>u.hp<bMax(u)*S19.PAL_LOW).sort((x,y)=>x.hp/bMax(x)-y.hp/bMax(y))[0];
+      if(low){const v=Math.min(bMax(low)-low.hp,Math.round(bMax(low)*S19.PAL_HEAL));low.hp+=v;bFx(low,"+"+v,"heal");
+        bAnim(a,"補色",{k:"heal"},"我方單體",[low],null,null);R.res=[`${a.name} 替 ${low.name} 補上顏料，回復 ${v} 生命。`];bLog(R.res[0]);bEnd(a);return}
+      const O=M.filter(u=>u!==a&&!u.s19mix);
+      if(O.length){const t=O[Math.floor(Math.random()*O.length)];t.s19mix=1;t.s19mixNew=t===a?1:0;bFx(t,"混色","sh");
+        bAnim(a,"混色",{k:"buff"},"我方單體",[t],"a19_splash",null);R.res=[`${a.name} 替 ${t.name} 調了新顏色：下一擊會打在目標比較弱的防禦上，傷害 +${Math.round(S19.MIX*100)}%！`];bLog(R.res[0]);bEnd(a);return}
+      return s16Attack(a,d.acts[0])}
+  }
+  return s16Normal(a)}
+function s19Gun(a,name,n,m){
+  const R=bR(),fx={k:"dmg",src:"atk",m,rnd:true,hits:n},tg=bAlive("p");if(!tg.length){bEnd(a);return}
+  bExec(a,fx,"全體敵人",1,tg);
+  bAnim(a,name,fx,"全體敵人",tg,"a19_seed",{big:true});
+  const L=bSummary(a,name,tg);L[0]+=`（${n} 發）`;R.res=L;bEnd(a)}
+function s19Hide(b){
+  const R=bR();s19Clean(R);
+  const pos=[0,1,2];for(let i=pos.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pos[i],pos[j]]=[pos[j],pos[i]]}
+  b.key="hide19";b.name="？？？";b.pos=pos[0];R.s19hid=1;R.s14x={0:61,1:75.5,2:90};R.s19f=(R.s19f||0)+1;
+  const g=STAGES.find(x=>x.id===R.stage)||STAGES.find(x=>x.id===S19_ID);
+  pos.slice(1).forEach((p,i)=>{const u=bUnitE("fake19",p,R.wave,g);u.id="e"+p+"f"+R.s19f+"_"+i;u.hp=b.hp;u.hpMax=b.hpMax;u.av=1e9;u.boss=false;
+    u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null;R.units.push(u)});
+  bFx(b,"偽裝","sh");
+  bAnim(b,"再次偽裝",{k:"buff"},"自己",[b],"a19_peel",{big:true});
+  R.res=[`菊花一溜煙躲回畫裡！場上出現了 3 幅一模一樣的花畫……只有 1 幅是真的。`,`　→ 單體攻擊打錯會被顏料反擊、菊花回血；打中真身它會嚇呆（跳過行動）＋受傷 +${Math.round(S19.VUL*100)}%。全體攻擊能把它逼出來，但不會嚇呆。`];
+  R.res.slice().reverse().forEach(x=>bLog(x));bEnd(b)}
+function s19Boss(a){
+  const R=bR(),d=ENEMYDEF[a.key];
+  if(a.key==="hide19"){s19Reveal(a,false);
+    bLog(`${a.name} 沒被找到，從畫裡發動偷襲！`);return s19Gun(a,"畫中偷襲",S19.GUN2_N,S19.GUN2_M)}
+  if(a.s19stun){a.s19stun=0;bFx(a,"嚇呆了","dmg");bLog(`${a.name} 還在發愣，這回合無法行動！`);
+    bAnim(a,"嚇呆了",{k:"buff"},"自己",[a],null,null);R.res=[`${a.name} 還在發愣，這回合無法行動！`];a.s19vulNew=1;bEnd(a);return}
+  a.s19n=(a.s19n||0)+1;const n=a.s19n;
+  if(a.key==="sun19"){
+    if((n-1)%3===0)return s19Gun(a,"向日葵機關槍",S19.GUN_N,S19.GUN_M);
+    if(n%3===0)return s16Attack(a,d.acts[1]);
+    return s16Attack(a,d.acts[0])}
+  if((n-1)%S19.HIDE_EVERY===0)return s19Hide(a);
+  const k=(a.s19rot||0)%3;a.s19rot=(a.s19rot||0)+1;
+  if(k===0)return s19Gun(a,"菊花連射",S19.GUN2_N,S19.GUN2_M);
+  if(k===1)return s16Attack(a,d.acts[0]);
+  return s16Attack(a,d.acts[1])}
+
+/* ---------- 掉落：金色調色盤 ---------- */
+const _s19bCheck=bCheck;
+bCheck=function(){
+  const R=bR(),r=_s19bCheck.apply(this,arguments);
+  if(R&&R.phase==="won"&&R.stage===S19_ID&&!R.s19dropped){R.s19dropped=true;
+    const A=bAlive("p");
+    if(A.length&&Math.random()<S19.DROP_P){const u=A[Math.floor(Math.random()*A.length)],s=stu(u.sid);
+      if(s){invAdd(s,"g_palette_gold19",1);S.dex=S.dex||{};S.dex["g_palette_gold19"]=1;save();bLog(`✨ ${u.name} 在破掉的畫框裡找到了傳說裝備「金色調色盤」！`)}}}
+  return r};
+if(typeof GEARDEF!=="undefined"){
+  GEARDEF.palette_gold19={n:"金色調色盤",slot:"acc",rar:"SSR",ic:"gem",dropOnly:true,fx:{pal19:1}};
+  const _s19fxTxt=fxTxt;
+  fxTxt=function(fx){if(!fx.pal19)return _s19fxTxt(fx);
+    const o=Object.assign({},fx);delete o.pal19;let b=_s19fxTxt(o);if(b==="無效果")b="";
+    return [b,`物理攻擊、魔法攻擊 +${Math.round(S19.PAL_ATK*100)}%（戰鬥中）`,`連彩：普通攻擊與單體技能命中後 ${Math.round(S19.PAL_P*100)}% 機率追加 ${S19.PAL_N} 段顏料（每段為該次傷害的 ${Math.round(S19.PAL_M*100)}%）`,`保護色：每場戰鬥前 ${S19.PAL_DODGE} 次受到的單體攻擊會閃開`].filter(Boolean).join("、")};
+  const _s19bUnitP=bUnitP;
+  bUnitP=function(s,pos){const u=_s19bUnitP.apply(this,arguments),eb=equipBonus(s);
+    if(eb.pal19>0){u.atk=Math.round(u.atk*(1+S19.PAL_ATK));u.matk=Math.round(u.matk*(1+S19.PAL_ATK));u.pal19=1;u.pal19dg=S19.PAL_DODGE}return u}}
+
+/* ===== 畫面：特效圖集、偽裝畫的外觀與破綻、狀態圖示 ===== */
+const S19_FX=["a19_seed","a19_petal","a19_peel","a19_splash","a19_paint","a19_cut","a19_glue"];
+if(typeof document!=="undefined"&&document.head){
+  const sz={a19_seed:[11,-6],a19_petal:[15,-6],a19_peel:[17,-10],a19_splash:[12,-6],a19_paint:[12,-6],a19_cut:[11,-6],a19_glue:[11,-6]},N=S19_FX.length;
+  let c=S19_FX.map((k,i)=>{const y=(i/(N-1)*100).toFixed(3);return `@keyframes a19r${i}{from{background-position:0 ${y}%;opacity:1}90%{opacity:1}to{background-position:100% ${y}%;opacity:0}}.asfx.${k}{background-image:url(assets/fx/art19_fx.png);background-size:800% ${N}00%;animation-name:a19r${i};image-rendering:pixelated;mix-blend-mode:normal;opacity:0;animation-fill-mode:forwards;top:calc(var(--by,58%) + var(--u)*${sz[k][1]});translate:-50% -50%;width:calc(var(--u)*${sz[k][0]});height:auto;aspect-ratio:379/454}`}).join("");
+  c+=`.bu.s19dz .bbody{filter:grayscale(.5) brightness(.85)}.s19w{display:block;transform-origin:50% 100%}.s19w.r{animation:s19wob 4.2s linear infinite}@keyframes s19wob{0%,100%{rotate:0deg}2%{rotate:2.2deg}4%{rotate:-1.8deg}6%{rotate:0deg}}@media (prefers-reduced-motion:reduce){.s19w.r{animation-duration:4.2s}}`;
+  const st=document.createElement("style");st.textContent=c;document.head.appendChild(st)}
+const S19_SVG={
+  HIDE:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a2018" stroke="#ffc040" stroke-width="1.4"/><rect x="6" y="6" width="12" height="12" fill="none" stroke="#ffc040" stroke-width="1.6"/><text x="12" y="16" font-size="9" text-anchor="middle" fill="#ffc040">?</text></svg>',
+  DYE:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#102a3a" stroke="#60b0ff" stroke-width="1.4"/><path d="M12 5c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9z" fill="#60b0ff"/></svg>',
+  MIX:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a2010" stroke="#ffd060" stroke-width="1.4"/><circle cx="9" cy="10" r="2.4" fill="#ff5050"/><circle cx="15" cy="10" r="2.4" fill="#5090ff"/><circle cx="12" cy="15" r="2.4" fill="#ffe040"/></svg>',
+  VUL:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#3a1010" stroke="#ff7060" stroke-width="1.4"/><path d="M12 5v9M12 17v2" stroke="#ff7060" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  PAL:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a2410" stroke="#ffd060" stroke-width="1.4"/><path d="M5 12a7 6 0 1 1 9 5.6c-1.4.5-1.4-1.6-3-1.6s-6 1-6-4z" fill="#d0a040"/><circle cx="9" cy="10" r="1.3" fill="#ff5050"/><circle cx="13" cy="8.5" r="1.3" fill="#5090ff"/><circle cx="16" cy="11" r="1.3" fill="#50d060"/></svg>'};
+const s19Tag=(svg,t,txt)=>(typeof s15Tag==="function")?s15Tag(svg,t,txt):`<i class="s15tag" title="${esc(t[0])}">${svg}${txt?`<span>${esc(txt)}</span>`:""}</i>`;
+if(typeof bUnitHtml==="function"){const _s19uh=bUnitHtml;bUnitHtml=function(u){let h=_s19uh.apply(this,arguments);
+  try{if(s19isBoss(u)&&u.s19stun&&!u.dead)h=h.replace('class="bu ','class="bu s19dz ');
+    if((u.key==="hide19"||u.key==="fake19")&&!u.dead){
+      const ph=((performance.now()/1000)%4.2).toFixed(2);
+      h=h.replace(/(<span class="bbody"[^>]*>)([\s\S]*?)(<\/span><span class="binfo">)/,(m,a,b,c)=>`${a}<span class="s19w${u.key==="hide19"?" r":""}" style="animation-delay:-${ph}s">${b}</span>${c}`);
+      h=h.replace(/<span class="binfo">[\s\S]*<\/span><\/button>$/,`<span class="binfo"><span class="bar hp"><i style="width:100%"></i></span><span class="bnum">？？？</span><span class="btags">${s19Tag(S19_SVG.HIDE,["偽裝","三幅畫只有一幅是真的菊花。單體攻擊打錯：顏料反擊＋菊花回血；打中：菊花嚇呆＋受到傷害增加。全體攻擊可以逼它現身。"])}</span></span></button>`)}}catch(e){}
+  return h}}
+{const _s19bTags=bTags;
+  bTags=function(u){
+    const base=_s19bTags.apply(this,arguments);if(!u||u.dead)return base;
+    let x="";const SV=typeof S16_SVG!=="undefined"?S16_SVG:{X:""};
+    if(u.side==="p"){
+      if(u.s19dye)x+=s19Tag(S19_SVG.DYE,["染色",`下一次受到的傷害 +${Math.round(S19.DYE*100)}%。`]);
+      if(u.pal19dg>0)x+=s19Tag(S19_SVG.PAL,["保護色",`接下來 ${u.pal19dg} 次受到的單體攻擊會閃開。`],String(u.pal19dg))}
+    if(u.side==="e"){
+      if(u.s19mix)x+=s19Tag(S19_SVG.MIX,["混色",`下一擊打在目標比較弱的防禦上，傷害 +${Math.round(S19.MIX*100)}%。`]);
+      if(s19isBoss(u)&&u.s19stun)x+=s19Tag(SV.X,["嚇呆了","下一次行動會跳過。"],"呆");
+      if(s19isBoss(u)&&u.s19vul>0)x+=s19Tag(S19_SVG.VUL,["被找到了",`受到的傷害 +${Math.round(S19.VUL*100)}%，剩 ${u.s19vul} 次行動。`],String(u.s19vul))}
+    return base+x}}
 /* ---------- jail ---------- */
 const ORE={N:1,R:3,SR:5,SSR:20},FORGE={R:[5,20],SR:[20,100],SSR:[100,500]};
 const oreOf=s=>s.ore||0;
@@ -7030,7 +7302,7 @@ document.addEventListener("keydown",e=>{
    放在 core_act.js 的 load();render(); 之前（migrate 會把新技能補進 S.pool／skillSeed）。
    新機制：易傷（buf t:vuln）、防禦下降（buf t:defdn）、攻擊下降（buf t:atkdn）、冥想、Boss 偷竊（每場每位乞丐只擲一次）。
    包裝：bExec／bHit／bDeal／bEnd／bTags。偷竊在無盡之塔不生效。 */
-const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18"}};
+const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18",art19:"palette_gold19"}};
 (function(){
   const RC={"普通":"N","稀有":"R","史詩":"SR","傳說":"SSR"},SPT=["增益","減益","控制","特殊"];
   /* [key,名稱,職業,稀有度,類型,耗魔,範圍,效果列,戰鬥效果 SKFX] 效果列：{t,pct?}；有 pct 的升級時加原值 20% */
@@ -8112,7 +8384,7 @@ const bslDur=()=>BSL_MS*(bAnK()||1);
    不顯示機率。滑鼠移上去（觸控裝置點一下）顯示跟背包一樣的裝備數值與效果提示框（gtile 的 data-tip）。
    做法：包 modal，標題是「探險洞窟」且內容有 stagecard 時，依關卡名稱找到該卡片的 <div class="stgo"> 前面插入預覽。
    新增限定掉落的關卡時，在下面 DROPVIEW 加一行（關卡 id：裝備 gid 或 gid 陣列）。 */
-const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"]};
+const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"],art19:["palette_gold19","@myth"]};
 /* V273：第十二關（tomb12）的神話裝備不顯示圖示：彩虹框＋淺灰黑液態玻璃神祕格（DROPVIEW 值 "@myth"） */
 (function(){const s=document.createElement("style");s.textContent=`.dropprev .gt.mq{position:relative;border:0;padding:2px;cursor:help;background:linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e);background-size:200% 100%;animation:mqrb 6s linear infinite,mqgl 3.2s ease-in-out infinite}.dropprev .mq i{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:9px;font-style:normal;font-size:20px;font-weight:700;color:rgba(255,255,255,.26);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 5px rgba(0,0,0,.55),inset 0 0 8px rgba(255,255,255,.08);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 0 6px rgba(255,255,255,.25)}.dropprev .mq i::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@keyframes mqrb{0%{background-position:0 0}100%{background-position:100% 0}}@keyframes mqgl{0%,100%{box-shadow:0 0 6px rgba(160,123,255,.35)}50%{box-shadow:0 0 12px rgba(79,195,255,.6)}}@keyframes mqsh{0%{left:-60%}55%,100%{left:130%}}@media (prefers-reduced-motion:reduce){.dropprev .mq,.dropprev .mq i::after{animation:none}}`;document.head.appendChild(s)})();
 (function(){const s=document.createElement("style");const RB="linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e)";s.textContent=`.stagecard .stcnt{display:inline-block;box-sizing:border-box;min-width:66px;text-align:center}.dropprev .gt.mq{width:50px;height:50px;border-radius:11px;box-shadow:0 0 8px rgba(255,190,120,.5)}.dropprev .mq .mqo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:9px;background:linear-gradient(160deg,#2b2540,#171326)}.dropprev .mq .mqf{display:block;width:40px;height:40px;padding:2px;border-radius:8px;background:${RB};background-size:200% 100%;animation:mqrb 6s linear infinite}.dropprev .mq .mqf u{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:6px;text-decoration:none;font-size:18px;font-weight:700;color:rgba(255,255,255,.28);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 4px rgba(0,0,0,.55)}.dropprev .mq .mqf u::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.dropprev .mq .mqf,.dropprev .mq .mqf u::after{animation:none}}`;document.head.appendChild(s)})();
@@ -8145,7 +8417,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
    注意：本檔在 load() 之後才執行，所以自己負責把新裝備補進 S.pool（mythSync，邏輯同 load() 內的 gearSeed 補種）。 */
 (function(){
   if(typeof GEARDEF==="undefined"||typeof GEARSET==="undefined"||typeof S==="undefined")return;
-  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18"],LV=200;
+  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18","art19"],LV=200;
 
   /* ---------- ①稀有度 ---------- */
   if(!RAR.includes(MY))RAR.push(MY);   /* 抽卡的 weighted 迴圈用各自的權重表，沒有 MYTH 的權重，不會抽到；圖鑑排序靠 RAR.indexOf，所以要加進來 */
