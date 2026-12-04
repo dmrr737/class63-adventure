@@ -590,6 +590,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--g-gold);outline:0;box
 <script src="assets/pack/icons17.js"></script>
 <script src="assets/pack/icons18.js"></script>
 <script src="assets/pack/icons19.js"></script>
+<script src="assets/pack/icons20.js"></script>
 <script>
 const IP=p=>(window.ICONPACK&&window.ICONPACK[p])||p;
 "use strict";
@@ -6950,6 +6951,264 @@ if(typeof bUnitHtml==="function"){const _s19uh=bUnitHtml;bUnitHtml=function(u){l
       if(s19isBoss(u)&&u.s19stun)x+=s19Tag(SV.X,["嚇呆了","下一次行動會跳過。"],"呆");
       if(s19isBoss(u)&&u.s19vul>0)x+=s19Tag(S19_SVG.VUL,["被找到了",`受到的傷害 +${Math.round(S19.VUL*100)}%，剩 ${u.s19vul} 次行動。`],String(u.s19vul))}
     return base+x}}
+/* ===== 第二十關・不和諧音（music20）（V380）=====
+   設計見 93（老師 12/4：音樂課、Boss 鋼琴怪＋指揮家同時出現；鋼琴是坦、指揮家攻擊；指揮家非常快、單體二十多段；
+   鋼琴還在時指揮家無敵；指揮家每次行動產生音樂記號；其餘細節老師交給 Claude 決定）；
+   素材在 GitHub 分支 art-s20（本機 Claude Code，commit c7cb0b7；另有前景 fg20.png 蓋在角色前面）。放在 stage19.js 之後、jail 之前載入。
+   沿用 stage16.js 的圖集（row／rows）與 s16Tg／s16Normal／s16Attack／s16Strip。小怪機制看敵人 key（規則 8）；最後一波 boss 欄位＝piano20（規則 14）。
+   【流程】7 波：1～5 隨機樂器 → 6 固定 大鼓、小提琴、三角鐵、節拍器 → 7 Boss 指揮家（前）＋鋼琴怪（後）。
+   【小怪】走音直笛（魔法＋刺耳：魔法傷害 −20%，2 次行動）、大鼓（每 2 次行動一次全體 60%）、三角鐵（3 段）、
+     小提琴（打後排、暴擊 +20%）、鈴鼓（驅散 1 個增益）、節拍器（其他小怪行動條 +25%；有小怪低於 60% 改補 12%）。
+   【Boss】鋼琴怪 piano20：存活時指揮家「和聲護持」無敵；行動輪替 低音重擊 → 和弦（全體魔法）→ 延音踏板（回 5%）。
+     指揮家 cond20：奇數次「指揮棒狂舞」單體 22 段×12%、偶數次「拍子」；每次行動後產生樂譜上的下一個記號（頭上預告 3 個）：
+       休止（鋼琴免疫到它下次行動）→ 重複（鋼琴行動條拉滿）→ 漸強（+30%，到強音歸零）→ 強音（全體 140%）→ 降記號（我方雙防 −25%，2 次行動）
+       → 休止 → 重複 → 弱音（指揮家下一擊 −50%）。
+     鋼琴倒下 → 指揮家「獨奏」：速度 ×1.15、樂譜換成 漸強 → 強音 → 延長（凍結一名學生一次）→ 重複（自己馬上再動）→ 弱音 → 降記號。
+   【掉落】限定傳說「安可音叉」（飾品，整隊 2%）：速度 +8%；安可：每場 1 次，使用技能後立刻再行動。神話裝備照 DROP_ST。
+   【畫面】前景 fg20 蓋在戰場（.bscene）上、面板（.bgx）下；我方站位整體右移 S20.PSH%（左邊譜架會擋人）。 */
+const S20={
+  PIANO_HP:3200,COND_HP:3500,BASS:160,CHORD:110,PEDAL:.05,
+  BATON_N:22,BATON_M:12,BEAT:120,FF:140,CRESC:.3,FLAT:.25,FLAT_N:2,SOFT:.5,SOLO_SPD:1.15,
+  FLUTE_M:120,EAR:.2,EAR_N:2,DRUM_M:100,DRUM_AOE:60,TRI_N:3,TRI_M:45,VIO_M:125,VIO_CRIT:.2,TAMB_M:80,METRO_PUSH:.25,METRO_HEAL:.12,METRO_LOW:.6,
+  PSH:5,CX:66,PX:83,
+  DROP_P:.02,FORK_SPD:.08
+};
+const S20_ID="music20",S20_MOBS=["flute20","drum20","triangle20","violin20","tamb20","metro20"];
+const S20_SC=["rest","repeat","cresc","ff","flat","rest","repeat","p"],S20_SOLO=["cresc","ff","ferm","repeat","p","flat"];
+const S20_NT={rest:["休止符","nt_rest20"],repeat:["重複記號","nt_repeat20"],cresc:["漸強","nt_cresc20"],ff:["強音","nt_ff20"],flat:["降記號","nt_flat20"],p:["弱音","nt_p20"],ferm:["延長記號","nt_ferm20"]};
+const s20isBoss=u=>!!u&&u.side==="e"&&(u.key==="piano20"||u.key==="cond20");
+const S20_ACT=(n,kind,range,mult,o)=>Object.assign({n,kind,range,mult,cost:0,w:1},o||{});
+/* 圖集（本機回報＋實測）：小怪格 365×459（6 列，內容底邊 450），Boss 格 369×466（2 列：piano20、cond20），特效格 400×472（7 列） */
+const S20_TOP=[8,154,83,31,92,105];
+const S20_MOB=(row,disp)=>{const ty=Math.max(0,S20_TOP[row]/459-.03);return{src:"assets/enemy/music20_mob.png",n:8,w:365,h:459,disp,lift:0,fps:6,row,rows:6,ty,tf:Math.min(.72,1-ty)}};
+const S20_BIMG=(row,disp)=>({src:"assets/enemy/music20_boss.png",n:8,w:369,h:466,disp,lift:0,fps:6,row,rows:2,ty:.02,tf:.55});
+Object.assign(ENEMYDEF,{
+  piano20:{s20:1,n:"鋼琴怪",role:"戰士",boss:true,col:"#20201c",img:S20_BIMG(0,21),hp:S20.PIANO_HP,mp:0,atk:52,matk:52,def:80,mdef:80,spd:240,mpGain:0,nfx:"a20_chord",
+    acts:[S20_ACT("低音重擊","phys","前排單體",S20.BASS,{fx:"a20_drum"}),
+          S20_ACT("和弦","magic","全體敵人",S20.CHORD,{fx:"a20_chord",big:true})]},
+  cond20:{s20:1,n:"指揮家",role:"刺客",boss:true,col:"#101018",img:S20_BIMG(1,15),hp:S20.COND_HP,mp:0,atk:30,matk:30,def:80,mdef:80,spd:900,mpGain:0,nfx:"a20_notes",
+    acts:[S20_ACT("指揮棒狂舞","phys","任意單體",S20.BATON_M,{fx:"a20_baton",hits:S20.BATON_N}),
+          S20_ACT("拍子","phys","任意單體",S20.BEAT,{fx:"a20_notes"})]},
+  flute20:{s20:1,s20m:1,n:"走音直笛",role:"巫師",nfx:"a20_notes",col:"#e8e0c8",img:S20_MOB(0,10),hp:200,mp:100,atk:0,matk:56,def:16,mdef:30,spd:300,mpGain:20,
+    acts:[S20_ACT("走音尖叫","magic","任意單體",S20.FLUTE_M,{fx:"a20_notes"})]},
+  drum20:{s20:1,s20m:1,n:"大鼓",role:"戰士",nfx:"a20_drum",col:"#c03030",img:S20_MOB(1,10),hp:310,mp:100,atk:54,matk:0,def:50,mdef:36,spd:290,mpGain:20,
+    acts:[S20_ACT("重擊","phys","前排單體",S20.DRUM_M,{fx:"a20_drum"}),S20_ACT("咚咚","phys","全體敵人",S20.DRUM_AOE,{fx:"a20_drum"})]},
+  triangle20:{s20:1,s20m:1,n:"三角鐵",role:"刺客",nfx:"a20_baton",col:"#a0b0d0",img:S20_MOB(2,10),hp:180,mp:100,atk:58,matk:0,def:16,mdef:18,spd:400,mpGain:20,
+    acts:[S20_ACT("叮叮叮","phys","任意單體",S20.TRI_M,{fx:"a20_baton"})]},
+  violin20:{s20:1,s20m:1,n:"小提琴",role:"獵人",nfx:"a20_notes",col:"#a05a20",img:S20_MOB(3,10),hp:200,mp:100,atk:58,matk:0,def:18,mdef:20,spd:330,mpGain:20,
+    acts:[S20_ACT("弓弦箭","phys","後排單體",S20.VIO_M,{fx:"a20_notes"})]},
+  tamb20:{s20:1,s20m:1,n:"鈴鼓",role:"乞丐",nfx:"a20_drum",col:"#d0a060",img:S20_MOB(4,10),hp:210,mp:100,atk:52,matk:0,def:22,mdef:22,spd:320,mpGain:20,
+    acts:[S20_ACT("搖晃","phys","任意單體",S20.TAMB_M,{fx:"a20_drum"})]},
+  metro20:{s20:1,s20m:1,n:"節拍器",role:"牧師",nfx:"a20_notes",col:"#8a5a30",img:S20_MOB(5,10),hp:220,mp:100,atk:0,matk:48,def:20,mdef:34,spd:310,mpGain:20,
+    acts:[S20_ACT("滴答彈","magic","任意單體",100,{fx:"a20_notes"})]}
+});
+STAGES.push({
+  id:S20_ID,lv:360,scale:{hp:130,atk:770,def:6},mscale:{hp:185,atk:345,def:32},name:"第二十關・不和諧音",
+  bg:"assets/bg/battle/bg20.jpg",by:74,
+  waveScale:{hp:.16,atk:.12,def:.06},
+  reward:{gold:1050,goldStep:210,xp:5300,xpStep:1060,bossMult:3},
+  waves:[
+    {t:"fight",pool:["flute20","drum20","triangle20","violin20"],n:[3,3]},
+    {t:"fight",pool:["tamb20","metro20","flute20","drum20"],n:[3,3]},
+    {t:"fight",pool:S20_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S20_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S20_MOBS.slice(),n:[4,4]},
+    {t:"fight",pool:["drum20","violin20","triangle20","metro20"],n:[4,4],fixed:["drum20","violin20","triangle20","metro20"],pos:[0,1,2,3]},
+    {t:"boss",boss:"piano20",pool:["piano20"],n:[1,1],fixed:["cond20","piano20"],pos:[0,1]}
+  ]
+});
+if(typeof BADGEIMG!=="undefined")BADGEIMG.add(S20_ID);/* 徽章圖 assets/icons/badge/music20.png（icons20.js） */
+
+/* ---------- 出場：固定陣容（第 6、7 波） ---------- */
+const _s20bSpawn=bSpawn;
+bSpawn=function(){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage),w=g&&g.waves[R.wave];
+  if(!g||g.id!==S20_ID)return _s20bSpawn.apply(this,arguments);
+  R.s14x=null;
+  if(!w||!w.fixed)return _s20bSpawn.apply(this,arguments);
+  R.units=R.units.filter(u=>u.side==="p");
+  w.fixed.forEach((k,i)=>{const u=bUnitE(k,w.pos[i],R.wave,g);R.units.push(u)});
+  R.units.forEach(u=>{u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null});
+  bLog(`第 ${R.wave+1} 波：${w.fixed.map(k=>ENEMYDEF[k].n).join("、")} 出現了！`);
+  if(w.t==="boss"){R.s14x={0:S20.CX,1:S20.PX};R.s20i=0;R.s20j=0;R.s20rest=0;
+    bLog("巨大的鋼琴「碰」地一聲掀開琴蓋，指揮家從煙霧裡浮出來，舉起指揮棒：「各位同學，請欣賞──不和諧音！」");
+    bLog("　→ 鋼琴還在時，指揮家受到「和聲護持」完全無敵。指揮家頭上的樂譜會預告接下來的記號。")}
+  if(typeof bApplySeals==="function")bApplySeals()};
+
+/* ---------- 共用 ---------- */
+const s20Mob=u=>!!u&&u.side==="e"&&!!(ENEMYDEF[u.key]&&ENEMYDEF[u.key].s20m);
+const s20Piano=()=>{const R=bR();return R&&R.units&&R.units.find(u=>u.side==="e"&&!u.dead&&u.key==="piano20")};
+const s20Cond=()=>{const R=bR();return R&&R.units&&R.units.find(u=>u.side==="e"&&!u.dead&&u.key==="cond20")};
+const s20Inv=t=>!!t&&t.key==="cond20"&&!!s20Piano();
+const s20Rest=t=>!!t&&t.key==="piano20"&&!!(bR()&&bR().s20rest);
+const s20Score=()=>{const c=s20Cond();return c&&c.s20solo?S20_SOLO:S20_SC};
+const s20Idx=()=>{const R=bR(),c=s20Cond();return c&&c.s20solo?(R.s20j||0):(R.s20i||0)};
+
+/* ---------- 目標：單體攻擊不選無敵／休止中的 Boss（有其他目標時） ---------- */
+const _s20bTargets=bTargets;
+bTargets=function(a,range){
+  const L=_s20bTargets.apply(this,arguments);
+  try{if(a&&a.side==="p"&&SINGLE.has(range)&&range!=="我方單體"&&L.some(u=>u.side==="e"&&s20isBoss(u))){
+    const f=L.filter(u=>!(s20Inv(u)||s20Rest(u)));if(f.length)return f}}catch(e){}
+  return L};
+
+/* ---------- 傷害修正 ---------- */
+const _s20bHit=bHit;
+bHit=function(a,t,raw,fx){
+  if(!(a&&t&&raw>0))return _s20bHit.apply(this,arguments);
+  if(a.key==="cond20"&&a.side==="e"){raw*=1+S20.CRESC*(a.s20cr||0);if(a.s20p)raw*=1-S20.SOFT}
+  if(a.side==="p"&&a.s20ear>0&&fx&&(fx.dsrc||fx.src)==="matk")raw*=1-S20.EAR;
+  if(t.side==="p"&&t.s20flat>0&&a.side==="e"){const d0=t.def,m0=t.mdef;t.def=(d0||0)*(1-S20.FLAT);if(Number.isFinite(m0))t.mdef=m0*(1-S20.FLAT);
+    try{return _s20bHit.call(this,a,t,raw,fx)}finally{t.def=d0;t.mdef=m0}}
+  return _s20bHit.call(this,a,t,raw,fx)};
+const _s20bDeal=bDeal;
+bDeal=function(src,t,d,crit,tag){
+  if(t&&!t.dead&&t.side==="e"&&d>0){
+    if(s20Inv(t)){bFx(t,"無敵","sh");return 0}
+    if(s20Rest(t)){bFx(t,"休止","sh");return 0}}
+  return _s20bDeal.apply(this,arguments)};
+const _s20bDie=bDie;
+bDie=function(t){
+  const r=_s20bDie.apply(this,arguments);
+  try{if(t&&t.side==="e"&&t.key==="piano20"){const R=bR(),c=s20Cond();R.s20rest=0;
+    if(c&&!c.s20solo){c.s20solo=1;c.spd=Math.round(c.spd*S20.SOLO_SPD);R.s20j=0;bFx(c,"獨奏","dmg");
+      bLog(`鋼琴怪倒下，「和聲護持」消失了！指揮家氣得把樂譜一撕：「那就聽我獨奏吧！」（速度提升，樂譜換成另一套）`)}}}catch(e){console.warn("[s20]",e)}
+  return r};
+const _s20bEnd=bEnd;
+bEnd=function(a){
+  if(a&&a.side==="p"){if(a.s20flat>0)a.s20flat--;if(a.s20ear>0)a.s20ear--}
+  return _s20bEnd.apply(this,arguments)};
+
+/* ---------- 限定傳說：安可音叉（每場 1 次，用技能後立刻再行動） ---------- */
+const _s20bCmd=bCmd;
+bCmd=function(kind,tid,conf){
+  const R=bR(),a=R&&bUnit(R.actor),av0=a&&a.av;
+  const r=_s20bCmd.apply(this,arguments);
+  try{if(a&&a.side==="p"&&kind!=="atk"&&a.fork20&&!a.fork20u&&!a.dead&&a.av!==av0){a.fork20u=1;a.av=0;bFx(a,"安可！","heal");bLog(`安可音叉嗡嗡作響：${a.name}「安可！」馬上再行動一次！`)}}catch(e){}
+  return r};
+
+/* ---------- 敵人行動 ---------- */
+const _s20bEnemyAct=bEnemyAct;
+bEnemyAct=function(a){const d=a&&a.side==="e"&&ENEMYDEF[a.key];if(d&&d.s20)return s20Act(a);return _s20bEnemyAct.apply(this,arguments)};
+function s20Act(a){
+  const R=bR();R.fx=[];a.n=(a.n||0)+1;
+  if(a.key==="piano20")return s20PianoAct(a);
+  if(a.key==="cond20")return s20CondAct(a);
+  const d=ENEMYDEF[a.key];
+  switch(a.key){
+    case"flute20":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;t.s20ear=S20.EAR_N;bFx(t,"刺耳","dmg");bLog(`${t.name} 被走音吵得頭昏：魔法傷害 −${Math.round(S20.EAR*100)}%（${S20.EAR_N} 次行動）。`)}));
+    case"drum20":return s16Attack(a,a.n%2===0?d.acts[1]:d.acts[0]);
+    case"triangle20":{const act=d.acts[0],fx={k:"dmg",src:"atk",m:act.mult,hits:S20.TRI_N},tg=s16Tg(a,act.range,fx);if(!tg.length){bEnd(a);return}
+      bExec(a,fx,act.range,1,tg);bAnim(a,act.n,fx,act.range,tg,act.fx,null);R.res=bSummary(a,act.n,tg);bEnd(a);return}
+    case"violin20":{const c0=a.crit;a.crit=c0+S20.VIO_CRIT;try{return s16Attack(a,d.acts[0])}finally{a.crit=c0}}
+    case"tamb20":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(!t.dead&&typeof s16Strip==="function")s16Strip(t)}));
+    case"metro20":{
+      const M=bAlive("e").filter(s20Mob),low=M.filter(u=>u.hp<bMax(u)*S20.METRO_LOW).sort((x,y)=>x.hp/bMax(x)-y.hp/bMax(y))[0];
+      if(low){const v=Math.min(bMax(low)-low.hp,Math.round(bMax(low)*S20.METRO_HEAL));low.hp+=v;bFx(low,"+"+v,"heal");
+        bAnim(a,"調音",{k:"heal"},"我方單體",[low],null,null);R.res=[`${a.name} 替 ${low.name} 調音，回復 ${v} 生命。`];bLog(R.res[0]);bEnd(a);return}
+      const O=M.filter(u=>u!==a);
+      if(O.length){O.forEach(u=>{u.av=Math.max(0,u.av-bSpdAv(u)*S20.METRO_PUSH);bFx(u,"加快拍子","sh")});
+        bAnim(a,"加快拍子",{k:"buff"},"我方全體",O,null,null);R.res=[`${a.name} 把拍子調快：其他樂器的行動提前 ${Math.round(S20.METRO_PUSH*100)}%！`];bLog(R.res[0]);bEnd(a);return}
+      return s16Attack(a,d.acts[0])}
+  }
+  return s16Normal(a)}
+function s20PianoAct(a){
+  const R=bR(),d=ENEMYDEF.piano20;
+  if(R.s20rest){R.s20rest=0;bLog(`${a.name} 再次彈奏，「休止」結束了。`)}
+  let k=(a.s20rot||0)%3;a.s20rot=(a.s20rot||0)+1;
+  if(k===2&&a.hp>=a.hpMax)k=0;
+  if(k===2){const v=Math.min(a.hpMax-a.hp,Math.round(a.hpMax*S20.PEDAL));a.hp+=v;bFx(a,"+"+v,"heal");
+    bAnim(a,"延音踏板",{k:"heal"},"自己",[a],null,null);R.res=[`${a.name} 踩下延音踏板，回復 ${v} 生命。`];bLog(R.res[0]);bEnd(a);return}
+  return s16Attack(a,d.acts[k])}
+function s20CondAct(a){
+  const R=bR(),d=ENEMYDEF.cond20;a.s20n=(a.s20n||0)+1;
+  const odd=a.s20n%2===1,act=odd?d.acts[0]:d.acts[1],fx={k:"dmg",src:"atk",m:act.mult,hits:odd?S20.BATON_N:1},tg=s16Tg(a,act.range,fx);
+  const L=[];let anim=null;
+  if(tg.length){bExec(a,fx,act.range,1,tg);L.push(...bSummary(a,act.n,tg));if(odd)L[0]+=`（${S20.BATON_N} 段）`;anim=[act.n,fx,act.range,tg,act.fx,{big:odd}]}
+  a.s20p=0;
+  /* 產生樂譜上的下一個記號 */
+  const sc=a.s20solo?S20_SOLO:S20_SC,key=a.s20solo?"s20j":"s20i",i=R[key]||0,nt=sc[i%sc.length];R[key]=i+1;
+  const P=s20Piano(),A=bAlive("p");let again=false;const note=x=>{L.push(x);bLog(x)};
+  bFx(a,S20_NT[nt][0],"sh");
+  switch(nt){
+    case"rest":if(P){R.s20rest=1;bFx(P,"休止","sh");note(`🎼 休止符：${P.name} 免疫所有傷害，直到它下次行動！`)}break;
+    case"repeat":if(a.s20solo){again=true;note(`🎼 重複記號：${a.name} 馬上再指揮一次！`)}else if(P){P.av=0;bFx(P,"拉條","sh");note(`🎼 重複記號：${P.name} 的行動條被拉滿，馬上就要彈奏！`)}break;
+    case"cresc":a.s20cr=(a.s20cr||0)+1;note(`🎼 漸強：${a.name} 的攻擊 +${Math.round(S20.CRESC*100*a.s20cr)}%，直到打出強音！`);break;
+    case"ff":{if(A.length){const f2={k:"dmg",src:"atk",m:S20.FF};bExec(a,f2,"全體敵人",1,A);bLog(`🎼 強音！`);const L2=bSummary(a,"強音",A);L2[0]=`🎼 ${L2[0]}`;L.push(...L2);anim=["強音！",f2,"全體敵人",A,"a20_ff",{big:true}]}a.s20cr=0;break}
+    case"flat":A.forEach(t=>{t.s20flat=S20.FLAT_N;bFx(t,"降記號","dmg")});note(`🎼 降記號：我方全體物防、魔防 −${Math.round(S20.FLAT*100)}%（${S20.FLAT_N} 次行動）！`);break;
+    case"p":a.s20p=1;note(`🎼 弱音：${a.name} 的下一擊傷害 −${Math.round(S20.SOFT*100)}%。趁現在！`);break;
+    case"ferm":if(A.length){const t=A[Math.floor(Math.random()*A.length)];t.av+=bSpdAv(t);bFx(t,"延長","dmg");note(`🎼 延長記號：${t.name} 被定住，行動延後一整輪！`)}break;
+  }
+  if(anim)bAnim(a,anim[0],anim[1],anim[2],anim[3],anim[4],anim[5]);
+  else bAnim(a,S20_NT[nt][0],{k:"buff"},"自己",[a],nt==="repeat"?"a20_repeat":null,null);
+  R.res=L.length?L:[`${a.name} 揮動指揮棒。`];bEnd(a);
+  if(again&&!a.dead)a.av=0}
+
+/* ---------- 掉落：安可音叉 ---------- */
+const _s20bCheck=bCheck;
+bCheck=function(){
+  const R=bR(),r=_s20bCheck.apply(this,arguments);
+  if(R&&R.phase==="won"&&R.stage===S20_ID&&!R.s20dropped){R.s20dropped=true;
+    const A=bAlive("p");
+    if(A.length&&Math.random()<S20.DROP_P){const u=A[Math.floor(Math.random()*A.length)],s=stu(u.sid);
+      if(s){invAdd(s,"g_fork20",1);S.dex=S.dex||{};S.dex["g_fork20"]=1;save();bLog(`✨ ${u.name} 在鋼琴的殘骸裡找到了傳說裝備「安可音叉」！`)}}}
+  return r};
+if(typeof GEARDEF!=="undefined"){
+  GEARDEF.fork20={n:"安可音叉",slot:"acc",rar:"SSR",ic:"gem",dropOnly:true,fx:{fork20:1}};
+  const _s20fxTxt=fxTxt;
+  fxTxt=function(fx){if(!fx.fork20)return _s20fxTxt(fx);
+    const o=Object.assign({},fx);delete o.fork20;let b=_s20fxTxt(o);if(b==="無效果")b="";
+    return [b,`速度 +${Math.round(S20.FORK_SPD*100)}%（戰鬥中）`,`安可：每場戰鬥 1 次，使用技能後立刻再行動一次`].filter(Boolean).join("、")};
+  const _s20bUnitP=bUnitP;
+  bUnitP=function(s,pos){const u=_s20bUnitP.apply(this,arguments),eb=equipBonus(s);
+    if(eb.fork20>0){u.spd=Math.round(u.spd*(1+S20.FORK_SPD));u.av=bSpdAv(u);u.fork20=1;u.fork20u=0}return u}}
+
+/* ===== 畫面：前景層、特效圖集、樂譜預告、狀態圖示 ===== */
+const S20_FX=["a20_baton","a20_ff","a20_rest","a20_repeat","a20_chord","a20_notes","a20_drum"];
+if(typeof document!=="undefined"&&document.head){
+  const sz={a20_baton:[12,-6],a20_ff:[16,-6],a20_rest:[13,-6],a20_repeat:[11,-12],a20_chord:[15,-6],a20_notes:[11,-6],a20_drum:[12,-4]},N=S20_FX.length;
+  let c=S20_FX.map((k,i)=>{const y=(i/(N-1)*100).toFixed(3);return `@keyframes a20r${i}{from{background-position:0 ${y}%;opacity:1}90%{opacity:1}to{background-position:100% ${y}%;opacity:0}}.asfx.${k}{background-image:url(assets/fx/music20_fx.png);background-size:800% ${N}00%;animation-name:a20r${i};image-rendering:pixelated;mix-blend-mode:normal;opacity:0;animation-fill-mode:forwards;top:calc(var(--by,58%) + var(--u)*${sz[k][1]});translate:-50% -50%;width:calc(var(--u)*${sz[k][0]});height:auto;aspect-ratio:400/472}`}).join("");
+  c+=`.s20fg{position:absolute;inset:0;z-index:1;pointer-events:none;background:url(assets/bg/battle/fg20.png) center/cover no-repeat}`;
+  c+=`.s20sc{position:absolute;left:50%;bottom:100%;translate:-50% -4px;display:flex;align-items:center;gap:3px;padding:3px 6px;border:1px solid #c9a85a;border-radius:6px;background:linear-gradient(180deg,rgba(14,18,40,.92),rgba(6,8,20,.92));box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:auto;white-space:nowrap}`
+    +`.s20sc img{width:22px;height:22px;opacity:.6;image-rendering:auto}.s20sc img.n0{width:30px;height:30px;opacity:1;filter:drop-shadow(0 0 4px #ffe066)}.s20sc b{font-size:10px;color:#e8d8a8;margin-right:2px;font-weight:normal}`
+    +`.s15tag img.s20t{width:18px;height:18px;flex:none}.bu.s20solo .bname{background:linear-gradient(180deg,#7a1020,#3a0810)!important;border-color:#ff7070!important}`;
+  const st=document.createElement("style");st.textContent=c;document.head.appendChild(st)}
+const S20_SVG={
+  HARM:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#101830" stroke="#ffd060" stroke-width="1.4"/><path d="M12 4l6 2.5v5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8v-5z" fill="#2a3a70" stroke="#ffd060" stroke-width="1"/><path d="M13 8v6.2a2 2 0 1 1-1.2-1.8V8z" fill="#ffd060"/></svg>',
+  EAR:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2a1a10" stroke="#ff9a50" stroke-width="1.4"/><path d="M6 12h2M9 8.5l1.5 1.5M9 15.5l1.5-1.5M13 7v10M16 9v6M19 11v2" stroke="#ff9a50" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  SOLO:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#3a0810" stroke="#ff7070" stroke-width="1.4"/><path d="M8 17l8-10M15 6l2 2" stroke="#ffe0a0" stroke-width="2" stroke-linecap="round"/></svg>'};
+const s20Img=k=>`<img class="s20t" src="${IP(`assets/icons/status/${k}.png`)}" alt="">`;
+const s20Tag=(svg,t,txt)=>(typeof s15Tag==="function")?s15Tag(svg,t,txt):`<i class="s15tag" title="${esc(t[0])}">${svg}${txt?`<span>${esc(txt)}</span>`:""}</i>`;
+const S20_DESC={rest:"鋼琴免疫所有傷害，直到鋼琴下次行動。",repeat:"鋼琴的行動條拉滿，馬上行動（獨奏時：指揮家自己馬上再動一次）。",cresc:`指揮家的攻擊 +${Math.round(S20.CRESC*100)}%（可疊加），打出強音後歸零。`,ff:`全體物理 ${S20.FF}%。`,flat:`我方全體物防、魔防 −${Math.round(S20.FLAT*100)}%，${S20.FLAT_N} 次行動。`,p:`指揮家的下一擊傷害 −${Math.round(S20.SOFT*100)}%。`,ferm:"隨機一名學生的行動延後一整輪。"};
+if(typeof bUnitHtml==="function"){const _s20uh=bUnitHtml;bUnitHtml=function(u,R){let h=_s20uh.apply(this,arguments);
+  try{const RR=R||bR();if(!RR||RR.stage!==S20_ID)return h;
+    if(u.side==="p")h=h.replace(/style="left:(-?[\d.]+)%/,(m,x)=>`style="left:${(+x+S20.PSH).toFixed(2)}%`);
+    if(u.key==="cond20"&&!u.dead){
+      if(u.s20solo)h=h.replace('class="bu ','class="bu s20solo ');
+      const sc=u.s20solo?S20_SOLO:S20_SC,i=u.s20solo?(RR.s20j||0):(RR.s20i||0),nx=[0,1,2].map(k=>sc[(i+k)%sc.length]);
+      const tip=esc(`<div class='mt'><div class='mtop'><b>樂譜（下一個記號在最左邊）</b></div>${nx.map(k=>`<div><b>${S20_NT[k][0]}</b>：${esc(S20_DESC[k])}</div>`).join("")}</div>`);
+      h=h.replace(/^(<button[^>]*>)/,`$1<span class="s20sc" data-tip="${tip}"><b>樂譜</b>${nx.map((k,j)=>`<img class="n${j}" src="${IP(`assets/icons/status/${S20_NT[k][1]}.png`)}" alt="${S20_NT[k][0]}">`).join("")}</span>`)}}catch(e){}
+  return h}}
+if(typeof pBattle==="function"){const _s20pB=pBattle;pBattle=function(){const r=_s20pB.apply(this,arguments);
+  try{const R=bR();if(R&&R.stage===S20_ID){const g=document.querySelector("#modal .gacha.bg-battle"),sc=g&&g.querySelector(".bscene");
+    if(sc&&!g.querySelector(".s20fg")){const f=document.createElement("div");f.className="s20fg";sc.after(f)}}}catch(e){}
+  return r}}
+{const _s20bTags=bTags;
+  bTags=function(u){
+    const base=_s20bTags.apply(this,arguments);if(!u||u.dead)return base;
+    let x="";
+    if(u.side==="p"){
+      if(u.s20flat>0)x+=s20Tag(s20Img("nt_flat20"),["降記號",`物防、魔防 −${Math.round(S20.FLAT*100)}%。`],String(u.s20flat));
+      if(u.s20ear>0)x+=s20Tag(S20_SVG.EAR,["刺耳",`魔法傷害 −${Math.round(S20.EAR*100)}%，剩 ${u.s20ear} 次行動。`],String(u.s20ear));
+      if(u.fork20&&!u.fork20u)x+=s20Tag(s20Img("nt_repeat20"),["安可（安可音叉）","這場戰鬥第一次使用技能後，會馬上再行動一次。"])}
+    if(u.side==="e"){
+      if(s20Inv(u))x+=s20Tag(S20_SVG.HARM,["和聲護持","鋼琴怪還在時，指揮家受到的所有傷害都是 0。先打倒鋼琴！"]);
+      if(s20Rest(u))x+=s20Tag(s20Img("nt_rest20"),["休止","免疫所有傷害，直到這隻鋼琴下次行動。"]);
+      if(u.key==="cond20"){
+        if(u.s20cr>0)x+=s20Tag(s20Img("nt_cresc20"),["漸強",`攻擊 +${Math.round(S20.CRESC*100*u.s20cr)}%，打出強音後歸零。`],String(u.s20cr));
+        if(u.s20p)x+=s20Tag(s20Img("nt_p20"),["弱音",`下一擊傷害 −${Math.round(S20.SOFT*100)}%。`]);
+        if(u.s20solo)x+=s20Tag(S20_SVG.SOLO,["獨奏",`鋼琴倒下了，速度 ×${S20.SOLO_SPD}，樂譜換成另一套。`])}}
+    return base+x}}
 /* ---------- jail ---------- */
 const ORE={N:1,R:3,SR:5,SSR:20},FORGE={R:[5,20],SR:[20,100],SSR:[100,500]};
 const oreOf=s=>s.ore||0;
@@ -7302,7 +7561,7 @@ document.addEventListener("keydown",e=>{
    放在 core_act.js 的 load();render(); 之前（migrate 會把新技能補進 S.pool／skillSeed）。
    新機制：易傷（buf t:vuln）、防禦下降（buf t:defdn）、攻擊下降（buf t:atkdn）、冥想、Boss 偷竊（每場每位乞丐只擲一次）。
    包裝：bExec／bHit／bDeal／bEnd／bTags。偷竊在無盡之塔不生效。 */
-const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18",art19:"palette_gold19"}};
+const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18",art19:"palette_gold19",music20:"fork20"}};
 (function(){
   const RC={"普通":"N","稀有":"R","史詩":"SR","傳說":"SSR"},SPT=["增益","減益","控制","特殊"];
   /* [key,名稱,職業,稀有度,類型,耗魔,範圍,效果列,戰鬥效果 SKFX] 效果列：{t,pct?}；有 pct 的升級時加原值 20% */
@@ -8387,7 +8646,7 @@ const bslDur=()=>BSL_MS*(bAnK()||1);
    不顯示機率。滑鼠移上去（觸控裝置點一下）顯示跟背包一樣的裝備數值與效果提示框（gtile 的 data-tip）。
    做法：包 modal，標題是「探險洞窟」且內容有 stagecard 時，依關卡名稱找到該卡片的 <div class="stgo"> 前面插入預覽。
    新增限定掉落的關卡時，在下面 DROPVIEW 加一行（關卡 id：裝備 gid 或 gid 陣列）。 */
-const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"],art19:["palette_gold19","@myth"]};
+const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"],art19:["palette_gold19","@myth"],music20:["fork20","@myth"]};
 /* V273：第十二關（tomb12）的神話裝備不顯示圖示：彩虹框＋淺灰黑液態玻璃神祕格（DROPVIEW 值 "@myth"） */
 (function(){const s=document.createElement("style");s.textContent=`.dropprev .gt.mq{position:relative;border:0;padding:2px;cursor:help;background:linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e);background-size:200% 100%;animation:mqrb 6s linear infinite,mqgl 3.2s ease-in-out infinite}.dropprev .mq i{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:9px;font-style:normal;font-size:20px;font-weight:700;color:rgba(255,255,255,.26);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 5px rgba(0,0,0,.55),inset 0 0 8px rgba(255,255,255,.08);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 0 6px rgba(255,255,255,.25)}.dropprev .mq i::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@keyframes mqrb{0%{background-position:0 0}100%{background-position:100% 0}}@keyframes mqgl{0%,100%{box-shadow:0 0 6px rgba(160,123,255,.35)}50%{box-shadow:0 0 12px rgba(79,195,255,.6)}}@keyframes mqsh{0%{left:-60%}55%,100%{left:130%}}@media (prefers-reduced-motion:reduce){.dropprev .mq,.dropprev .mq i::after{animation:none}}`;document.head.appendChild(s)})();
 (function(){const s=document.createElement("style");const RB="linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e)";s.textContent=`.stagecard .stcnt{display:inline-block;box-sizing:border-box;min-width:66px;text-align:center}.dropprev .gt.mq{width:50px;height:50px;border-radius:11px;box-shadow:0 0 8px rgba(255,190,120,.5)}.dropprev .mq .mqo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:9px;background:linear-gradient(160deg,#2b2540,#171326)}.dropprev .mq .mqf{display:block;width:40px;height:40px;padding:2px;border-radius:8px;background:${RB};background-size:200% 100%;animation:mqrb 6s linear infinite}.dropprev .mq .mqf u{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:6px;text-decoration:none;font-size:18px;font-weight:700;color:rgba(255,255,255,.28);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 4px rgba(0,0,0,.55)}.dropprev .mq .mqf u::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.dropprev .mq .mqf,.dropprev .mq .mqf u::after{animation:none}}`;document.head.appendChild(s)})();
@@ -8420,7 +8679,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
    注意：本檔在 load() 之後才執行，所以自己負責把新裝備補進 S.pool（mythSync，邏輯同 load() 內的 gearSeed 補種）。 */
 (function(){
   if(typeof GEARDEF==="undefined"||typeof GEARSET==="undefined"||typeof S==="undefined")return;
-  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18","art19"],LV=200;
+  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18","art19","music20"],LV=200;
 
   /* ---------- ①稀有度 ---------- */
   if(!RAR.includes(MY))RAR.push(MY);   /* 抽卡的 weighted 迴圈用各自的權重表，沒有 MYTH 的權重，不會抽到；圖鑑排序靠 RAR.indexOf，所以要加進來 */
