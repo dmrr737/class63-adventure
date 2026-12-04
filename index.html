@@ -7552,6 +7552,33 @@ const G100={N:100,MUL:90};
   if(typeof statBlock==="function"){const _sb=statBlock;statBlock=function(s){return _sb.apply(this,arguments)+radarBlock(s)}}
   window.RADAR=Object.assign(RADAR,{ref,data,block:radarBlock});
 })();
+/* ===== V375 戰鬥畫面避開下方面板 bfit.js：覆蓋層，放在 radar.js 之後、load();render(); 之前 =====
+   學生回報：MacBook（16:10 螢幕扣掉瀏覽器工具列，視窗約 1440×790）上，下方「角色資訊＋技能」面板
+   會蓋住單位腳下的生命／魔力條與狀態圖示。單位站位是畫面高度的百分比（--by），面板是固定像素高，
+   畫面越矮重疊越多。
+   做法：每次重畫戰鬥後量一次「單位資訊欄（.binfo）最低點」與「面板上緣」，重疊就把整個戰場
+   （.bscene，無盡之塔另含房間圖 .twroom）往上移。同一場戰鬥、同一視窗大小只會越移越高，
+   不會每回合跟著面板高度上下跳；最多移 BFIT.MAX（畫面高度比例）。
+   直式畫面（寬≤高）另有一套排版，不處理。 */
+(function(){
+  const BFIT={GAP:6,MAX:.3};let lastR=null,lastK="",lift=0;
+  function put(m,px){[m.querySelector(".bscene"),m.querySelector(".twroom")].forEach(el=>{if(!el)return;
+    el.style.top=px?(-px)+"px":"";el.style.bottom=px?px+"px":""})}
+  function fit(){try{
+    const m=document.querySelector("#modal .gacha.bg-battle");if(!m)return;
+    const sc=m.querySelector(".bscene"),sp=m.querySelector(".bgx>.bspace");if(!sc||!sp)return;
+    const W=innerWidth,H=innerHeight,k=W+"x"+H;
+    if(S.run!==lastR||k!==lastK){lastR=S.run;lastK=k;lift=0}
+    if(W<=H){put(m,0);return}
+    let top=Infinity;for(let e=sp.nextElementSibling;e;e=e.nextElementSibling){const r=e.getBoundingClientRect();if(r.height>0)top=Math.min(top,r.top)}
+    let bot=-Infinity;sc.querySelectorAll(".bu:not(.dead) .binfo").forEach(e=>{const r=e.getBoundingClientRect();if(r.height>0)bot=Math.max(bot,r.bottom)});
+    if(top<Infinity&&bot>-Infinity){const cur=parseFloat(sc.style.bottom)||0,need=Math.ceil(bot+cur+BFIT.GAP-top);
+      lift=Math.min(Math.max(lift,need,0),Math.round(H*BFIT.MAX))}
+    put(m,lift)}catch(e){console.warn("[bfit]",e)}}
+  if(typeof pBattle==="function"){const _pt=pBattle;pBattle=function(){_pt.apply(this,arguments);fit()}}
+  addEventListener("resize",()=>{if(S.run&&ui.cv&&ui.cv.step==="battle")fit()});
+  window.BFIT=Object.assign(BFIT,{fit,get lift(){return lift}});
+})();
 load();render();
 
 /* ===== 平衡修正（V237）：覆蓋層，接在 core_act.js 之後（最後載入） =====
