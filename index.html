@@ -7558,8 +7558,9 @@ const G100={N:100,MUL:90};
    畫面越矮重疊越多。
    做法：每次重畫戰鬥後量一次「單位資訊欄（.binfo）最低點」與「面板上緣」，重疊就把整個戰場
    （.bscene，無盡之塔另含房間圖 .twroom）往上移。同一場戰鬥、同一視窗大小只會越移越高，
-   不會每回合跟著面板高度上下跳；最多移 BFIT.MAX（畫面高度比例）。
-   直式畫面（寬≤高）另有一套排版，不處理。 */
+   不會每回合跟著面板高度或狀態圖示數量上下跳；最多移 BFIT.MAX（畫面高度比例）。
+   直式畫面（寬≤高）另有一套排版，不處理。
+   （V376）順便隱藏戰鬥左下角的四階／五階被動列（.p4bt，passive4.js／passive5.js 插入的），面板變矮。 */
 (function(){
   const BFIT={GAP:6,MAX:.3};let lastR=null,lastK="",lift=0;
   function put(m,px){[m.querySelector(".bscene"),m.querySelector(".twroom")].forEach(el=>{if(!el)return;
@@ -7575,9 +7576,11 @@ const G100={N:100,MUL:90};
     if(top<Infinity&&bot>-Infinity){const cur=parseFloat(sc.style.bottom)||0,need=Math.ceil(bot+cur+BFIT.GAP-top);
       lift=Math.min(Math.max(lift,need,0),Math.round(H*BFIT.MAX))}
     put(m,lift)}catch(e){console.warn("[bfit]",e)}}
-  if(typeof pBattle==="function"){const _pt=pBattle;pBattle=function(){_pt.apply(this,arguments);fit()}}
+  if(typeof pBattle==="function"){const _pt=pBattle;pBattle=function(){_pt.apply(this,arguments);fit();requestAnimationFrame(fit);setTimeout(fit,400)}}/* 其他覆蓋層可能在重畫後才補上狀態圖示，所以晚一點再量一次 */
   addEventListener("resize",()=>{if(S.run&&ui.cv&&ui.cv.step==="battle")fit()});
-  window.BFIT=Object.assign(BFIT,{fit,get lift(){return lift}});
+    /* V376：戰鬥左下角角色資訊不顯示四階／五階被動（老師 2026-12-04：可以不用顯示；被動效果照常） */
+  {const st=document.createElement("style");st.textContent="#modal .bcl .p4bt{display:none!important}";document.head.appendChild(st)}
+  BFIT.fit=fit;Object.defineProperty(BFIT,"lift",{get:()=>lift});window.BFIT=BFIT;
 })();
 load();render();
 
