@@ -8728,6 +8728,88 @@ function br7Card(s,b,mode,ok){const x=PB7[s.cls][b],code=p7Code(s.cls,b),cur=mod
 if(typeof TMAX==="object")TMAX.tower=Math.max(TMAX.tower,PROMO_TOWER7);
 {const _tm=testMaxUp;testMaxUp=function(s){const r=_tm.apply(this,arguments);if(s&&promoTier(s)>=7&&!s.br)s.br=s.gender==="女"?"B":"A";return r}}
 window.TIER7={PB7,P7,SPR7,BR7,br7,tierB};
+/* ===== 後篇關卡進無盡之塔 tower2.js（V383）：覆蓋層，接在 tier7.js 之後 =====
+   第 13～20 關（seaguard13～music20）加進 TW.HOMES：小怪混進一般層、Boss 進 Boss 層（20 位 Boss 機率相同）。
+   ①TW.OLD 凍結這 8 關「V383 當時」的 lv／scale／mscale（規則 6：之後改關卡數值不會牽動塔）。
+   ②Boss 波不一定是最後一波（第 15 關的 Boss 是第 8 波，後面還有車馬炮兩波）：twGen／twBossSpawn 改用 twBW(g)＝最後一個 t==="boss" 的波；
+     第 15 關打完 Boss 時原關卡回報的是「波次過關」而不是「冒險成功」，限定掉落另外在 bCheck 包裝補擲。
+   ③Boss 專屬狀態清除（twBossClear）加上 s13～s20 的關卡層級與玩家身上的鍵（玩偶服的大會舞Pro s13dp／s13cos 保留）。
+   ④祝賜之泉（twCleanse）多清：大會舞、拼錯／答錯的延後、腐蝕、染色、刺耳、降記號。
+   ⑤第 100 層之後的 Boss 層掉落：第 13～20 關限定傳說 2%（同第 8～11 關，存活者隨機一人）＋神話裝備（MYTH.roll，同第 12 關，每位存活者各擲）；
+     原關卡自己的掉落（s13dropped～s20dropped）在 Boss 層關掉。
+   注意（規則 8）：第 13 關的小怪機制只在 R.stage==="seaguard13" 時生效，所以在塔的一般層只會普通攻擊；第 14 關以後的小怪機制看 key，塔裡照常生效。 */
+TW.OLD=Object.assign(TW.OLD,{
+ seaguard13:{lv:220,scale:{hp:2.57,atk:42.75,def:5},mscale:{hp:37.62,atk:78.66,def:22}},
+ lunch14:{lv:240,scale:{hp:8.74,atk:145.35,def:5},mscale:{hp:37.62,atk:78.66,def:22}},
+ chess15:{lv:260,scale:{hp:8,atk:150,def:5},mscale:{hp:37.62,atk:78.66,def:22}},
+ math16:{lv:280,scale:{hp:25,atk:300,def:5},mscale:{hp:40,atk:82,def:22}},
+ abc17:{lv:300,scale:{hp:50,atk:500,def:5},mscale:{hp:80,atk:145,def:24}},
+ lab18:{lv:320,scale:{hp:38,atk:320,def:5},mscale:{hp:85,atk:125,def:26}},
+ art19:{lv:340,scale:{hp:130,atk:770,def:6},mscale:{hp:170,atk:320,def:30}},
+ music20:{lv:360,scale:{hp:130,atk:770,def:6},mscale:{hp:185,atk:345,def:32}}});
+const TW2={IDS:["seaguard13","lunch14","chess15","math16","abc17","lab18","art19","music20"],KEEP:new Set(["s13dp","s13cos"])};
+TW2.IDS.forEach(id=>{if(!TW.HOMES.includes(id)&&STAGES.some(x=>x.id===id))TW.HOMES.push(id)});
+function twBW(g){for(let i=g.waves.length-1;i>=0;i--)if(g.waves[i].t==="boss")return i;return g.waves.length-1}
+{const _g=twGen;twGen=function(F){const r=_g.apply(this,arguments);
+  if(r&&r.t==="boss"){const g=STAGES.find(x=>x.id===r.home),w=g&&g.waves[twBW(g)];if(w)r.list=[{key:w.boss||w.fixed[0],home:r.home}]}
+  return r}}
+twBossSpawn=function(R,F,sp){
+  const hs=STAGES.find(x=>x.id===sp.home);
+  R.tw.bw=R.wave;R.tw.sp=1;R.stage=sp.home;R.wave=twBW(hs);
+  twBossClear(R);
+  R.s8dropped=R.s9dropped=R.s10dropped=R.s11dropped=R.mythDropped=true;
+  for(let n=13;n<=20;n++)R["s"+n+"dropped"]=true;
+  if(R.tw.bw>0)twMp(R);
+  _twSpawn();
+  R.units.forEach(u=>{u.stl=false;u.mk=null;u.seal=null;if(u.side==="e"){u.cf=0}});
+  bLog(`第 ${F} 層：Boss 層（建議 Lv.${sp.lv}）`)};
+{const _c=twBossClear;twBossClear=function(R){_c.apply(this,arguments);
+  Object.keys(R).forEach(k=>{if(/^s(1[3-9]|20)/.test(k))delete R[k]});
+  R.units.filter(u=>u.side==="p").forEach(u=>Object.keys(u).forEach(k=>{if(/^s(1[3-9]|20)[a-z]/.test(k)&&!TW2.KEEP.has(k))delete u[k]}))}}
+{const _cl=twCleanse;twCleanse=function(u){_cl.apply(this,arguments);
+  ["s13dn","s14slow","s17slow","s18slow","s18cor","s19dye","s20ear","s20flat"].forEach(k=>{if(u[k])u[k]=0})}}
+TW.DROPS=Object.assign(TW.DROPS,{seaguard13:["g_bb_costume","BB玩偶服","BB"],lunch14:["g_iron_stomach","鐵胃勳章","三色軍團長"],chess15:["g_no_return","無回起手","黑軍主將與紅軍主帥"],
+ math16:["g_abacus16","滿分算盤","數學考卷本"],abc17:["g_vowel17","母音項鍊","狒狒"],lab18:["g_goggles18","實驗護目鏡","骨骼標本"],art19:["g_palette_gold19","金色調色盤","菊花"],music20:["g_fork20","安可音叉","指揮家"]});
+{const _d=twDrops;twDrops=function(R,hid){_d.apply(this,arguments);
+  if(!TW2.IDS.includes(hid)||twFloor(R)<=TW.DROP_FROM||typeof MYTH==="undefined"||!MYTH.roll)return;
+  const L=R.units.filter(u=>u.side==="p"&&!u.dead);if(!L.length)return;const F=twFloor(R);
+  MYTH.roll(L.map(u=>stu(u.sid)).filter(Boolean)).forEach(({s,gid})=>{bLog(`✨ ${s.name} 獲得了神話裝備「${GEARDEF[gid].n}」！`);addLog(`無盡之塔 第 ${F} 層：${s.name} 獲得神話裝備 ${GEARDEF[gid].n}`)})}}
+/* Boss 波不是最後一波的關卡（第 15 關）：原關卡回報「波次過關」，塔的包裝不會擲掉落，這裡補擲 */
+{const _bc=bCheck;bCheck=function(){const R=bR(),sp0=!!(R&&R.tw&&R.tw.sp),hid=sp0?R.stage:null;
+  const g=hid&&STAGES.find(x=>x.id===hid),nl=!!(g&&twBW(g)<g.waves.length-1);
+  const r=_bc.apply(this,arguments);
+  if(nl&&r&&R.tw&&!R.tw.sp&&R.phase==="wavewon"&&R.units.some(u=>u.side==="p"&&!u.dead)){const w=R.wave;R.wave=R.tw.bw;try{twDrops(R,hid)}finally{R.wave=w}}
+  return r}}
+window.TOWER2={TW2,twBW};
+/* ===== 自動戰鬥會用乞丐的持續傷害技能 afdot.js（V383）：覆蓋層，接在 tower2.js 之後 =====
+   原本 afDecide 只會挑 k==="dmg" 的技能，乞丐的暗下毒手、霉運附身、拖延戰術、背水一戰都不會用（81b 待辦②）。
+   這裡包 afDecide：輪到身上有這些技能的角色時，依序判斷（都要魔力夠、沒被封印，afUsable 已檢查）：
+   ①背水一戰：某個敵人身上「剩餘持續傷害總量」（每種 v×n(n+1)/2）≥ 施放者物攻 × AFDOT.BURST（預設 6 倍）→ 引爆總量最高的那個。
+   ②霉運附身：Boss（沒有 Boss 就挑生命最高）身上至少有 1 種持續傷害、而且沒有易傷 → 對它施放。
+   ③拖延戰術：全體敵人身上的持續傷害種類合計 ≥ AFDOT.DELAY（預設 4）→ 施放（自己會延後 100%，所以門檻設高一點）。
+   ④暗下毒手：挑中毒層數還沒到上限 −2 的敵人（Boss 優先，其次生命最高）。
+   都不符合就交回原本的判斷（順手牽羊、石頭投擲照原本的傷害評分；嘲諷術不會自動使用）。 */
+const AFDOT={BURST:6,DELAY:4};
+{const _af=afDecide;afDecide=function(R){
+  try{const a=bUnit(R.actor),E=bAlive("e");
+    if(a&&a.side==="p"&&E.length&&!a.sdw){
+      const us=a.sk.map((_,i)=>afUsable(a,i)).filter(Boolean),pick=t=>us.find(u=>t(u.f));
+      const rem=t=>t&&t.dots?Object.values(t.dots).reduce((s,o)=>s+o.v*o.n*(o.n+1)/2,0):0;
+      const kinds=t=>t&&t.dots?Object.values(t.dots).filter(o=>o.n>0).length:0;
+      const pri=E.slice().sort((x,y)=>(y.boss?1:0)-(x.boss?1:0)||y.hp-x.hp);
+      const ok=(u,t)=>t&&bPick(a,u.rg,u.f).some(x=>x.id===t.id);
+      const go=(u,t)=>{bCmd(u.i,t?t.id:null);return true};
+      let u=pick(f=>f.dotburst);
+      if(u){const t=E.slice().sort((x,y)=>rem(y)-rem(x))[0];if(t&&rem(t)>=a.atk*AFDOT.BURST&&ok(u,t))return go(u,t)}
+      u=pick(f=>f.k==="jinx");
+      if(u){const t=pri.find(x=>kinds(x)>0&&!x.buf.some(b=>b.t==="vuln"&&b.n>0));if(ok(u,t))return go(u,t)}
+      u=pick(f=>f.k==="dotdelay");
+      if(u&&E.reduce((s,t)=>s+kinds(t),0)>=AFDOT.DELAY)return go(u,null);
+      u=pick(f=>f.k==="dotadd");
+      if(u){const t=pri.find(x=>{const o=x.dots&&x.dots.poison;return !o||o.n<(o.cap||DOT.CAP)-2});if(ok(u,t))return go(u,t)}}}
+  catch(e){console.warn("[afdot]",e)}
+  return _af.apply(this,arguments)}}
+window.AFDOT=AFDOT;
 /* ===== 進王關換背景的橫移轉場（V241）：覆蓋層，接在 sprite2.js 之後 =====
    對象：有王關背景（bgBoss）而且沒有 trans 的關卡（目前是第五、六關；第四關有 trans，仍播銀白漩渦）。
    效果：仿小鎮換場景的橫移（同樣的 .6 秒與緩動曲線）：舊背景往左滑出、王關背景從右邊滑入，王關敵人跟著從右邊進場，我方留在原地。
