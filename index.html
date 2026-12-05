@@ -8884,7 +8884,9 @@ const P7V={WA_P:.5,WA_DR:.25,WB_M:200,PA_LOW:.3,PA_HEAL:.3,PB_X:1/.7,PB_HEAL:.2,
     const hit=[...hp0.keys()].filter(t=>t.hp<hp0.get(t)||t.dead);
     if(k==="ga"&&!C.chain&&!C.norm&&!SINGLE.has(range)){let p=P7V.GA_P;C.chain=1;
       try{while(Math.random()<p){const T=bTargets(a,range).filter(u=>!u.dead);if(!T.length)break;bLog(`「連鎖法術」：${a.name} 的法術再次發動！`);bExec(a,fx,range,lm,T,pre);p/=2}}finally{C.chain=0}}
-    if(k==="gb")hit.forEach(t=>{if(!t.dead){t.av+=(t.boss?P7V.GB_DB:P7V.GB_D)*bSpdAv(t)}});
+    if(k==="gb")hit.forEach(t=>{if(t.dead)return;let d=(t.boss?P7V.GB_DB:P7V.GB_D)*bSpdAv(t);
+      if(t.boss&&typeof BG!=="undefined"){d=Math.min(d,Math.max(0,BG.CAP*bSpdAv(t)-(t.dlyAcc||0)));t.dlyAcc=(t.dlyAcc||0)+d}/* V385：被動的延後仍受 bossguard 上限（pass7 在 bossguard 外層，要自己算） */
+      t.av+=d});
     if(k==="hb"&&!C.chain){
       if(C.norm){const L=bAlive("e").filter(u=>!targets.includes(u)),t=L[Math.floor(Math.random()*L.length)];if(t){bLog(`「多重箭矢」：${a.name} 同時射向 ${t.name}！`);bHit(a,t,bAtkV(a,"atk")*lm,fx)}}
       else if(!SINGLE.has(range)){const T=bTargets(a,range).filter(u=>!u.dead);if(T.length){C.chain=1;try{bLog(`「多重箭矢」：${a.name} 多射了一輪！`);bExec(a,fx,range,lm*P7V.HB_X,T,pre)}finally{C.chain=0}}}}
@@ -8894,6 +8896,7 @@ const P7V={WA_P:.5,WA_DR:.25,WB_M:200,PA_LOW:.3,PA_HEAL:.3,PB_X:1/.7,PB_HEAL:.2,
     return r}}
   /* bb：行動後隨機隊友提前＋攻擊 */
   {const _be=bEnd;bEnd=function(a){const r=_be.apply(this,arguments);
+    if(a&&a.side==="p")a.p7n=(a.p7n||0)+1;
     try{if(a&&a.side==="p"&&a.p7==="bb"&&!a.dead){const L=bAlive("p").filter(u=>u!==a);if(L.length){const t=L[Math.floor(Math.random()*L.length)];
       t.av=Math.max(0,t.av-P7V.BB_ADV*bSpdAv(t));t.buf=t.buf.filter(b=>b.p7!=="bb");t.buf.push({t:"atk",v:P7V.BB_ATK,n:1,f:false,p7:"bb"});
       bFx(t,"計謀：提前","heal");bLog(`「計謀過人」：${t.name} 行動提前、攻擊提升！`)}}}catch(e){console.warn("[pass7]",e)}
@@ -8907,8 +8910,133 @@ const P7V={WA_P:.5,WA_DR:.25,WB_M:200,PA_LOW:.3,PA_HEAL:.3,PB_X:1/.7,PB_HEAL:.2,
       const D=u.dots=u.dots||{},q=D[k]||(D[k]={n:0,v:0,cap:DOT.CAP+P7V.BA_CAP});q.cap=Math.max(q.cap||DOT.CAP,DOT.CAP+P7V.BA_CAP);q.n=Math.min(q.cap,q.n+1);q.v=Math.max(q.v,s0[k].v);
       bFx(u,`${DOT.NAME[k]} 擴散`,"dmg");bLog(`「瘟疫蔓延」：${t.name} 的${DOT.NAME[k]}傳給了 ${u.name}。`)})})}catch(e){console.warn("[pass7]",e)}
     return r}}
+  /* V385：自動戰鬥原本用「行動值 > 0」判斷這次有沒有行動成功；行動提前疊太多（處決本能 50%＋刺客神話套裝 30%…）會讓行動值剛好是 0，
+     afAct 會誤判而多打一次普攻、再關閉自動。改成看 bEnd 的次數（u.p7n）。其餘照 tower.js 原本的 afAct。 */
+  afAct=function(R){
+    const a=R.actor&&bUnit(R.actor);if(!a||a.side!=="p"||a.dead||R.phase!=="cmd")return;
+    const n0=a.p7n||0,acted=()=>a.dead||a.av>0||(a.p7n||0)!==n0;
+    try{afDecide(R)}catch(e){console.warn("[auto]",e)}
+    if(S.run===R&&!acted()){const c=bPick(a,nRange(a.role));if(c.length)bCmd("atk",afTarget(a,c).id)}
+    if(S.run===R&&!acted()){R.auto=false;bLog("自動戰鬥：找不到可用的行動，已關閉。");render();return}
+    bNext()};
   BR7.LIVEP=1;/* tier7.js 的說明卡：分支被動不再標「即將開放」 */
   window.PASS7={P7V,C};
+})();
+/* ===== 400 分支升階 第 3 步：12 招覺醒技 awk7.js（V385）：覆蓋層，接在 pass7.js 之後 =====
+   設計見 86（逐職業確認紀錄）、素材見 94b。第 7 階角色（u.p7）每場戰鬥可以用一次自己路線的覺醒技：不耗魔力、不占技能欄（u.awkUsed 記錄；無盡之塔一整輪算一場）。
+   介面：戰鬥技能列最後多一格「覺醒技」（data-act="b-awk"）；單體技要再點目標（ui.cv.bsel="awk"，bUnitHtml 包裝標出可選目標，b-target 會呼叫 bCmd("awk",目標)）。
+   自動戰鬥（afDecide 包裝）：聖域降臨＝有人倒下或全隊平均生命 < 40%；其餘＝場上有 Boss 時第一次輪到就用（小怪波不用）。
+   效果（數值在 AWKV）：
+   wa 不動如山：自己護盾＝生命上限 100%（3 回合），嘲諷 2 回合（同鋼鐵堡壘的 taunt）。
+   wb 義憤招來：全體敵人行動條拉到最前面（av=0），這一輪每隻敵人行動完才結束（R.p7rage）；期間敵人的單體攻擊只能打他、他受到的傷害 −99%、怒罰反擊改 300%。
+   pa 聖域降臨：倒下的隊友全部復活、全隊生命補滿、全隊 2 回合受到傷害 −50%（buf p7dr）；無盡之塔也能復活（不經過 revive 技能）。
+   pb 靈魂收割：單體 1200% 魔法傷害（可暴擊），造成傷害的 50% 平均治療存活隊友。
+   ga 天災降臨：全體敵人火、冰、雷 3 段各 500% 魔法傷害（不觸發連鎖法術）。
+   gb 時間停止：全體敵人延後 200%（Boss 100%），不受 bossguard 的 50% 上限（86 12/5 決定）。
+   ha 徒星之矢：單體 2000% 物理傷害，必定暴擊、無視全部物防。
+   hb 萬箭齊發：10 段各 120% 物理，每段隨機敵人（不觸發多重箭矢）。
+   aa 千刃絕殺：單體 8 刃各 300% 物理，目標倒下就換生命最低的敵人。
+   ab 萬毒歸宗：全體敵人中毒 +6 層（灼傷、流血已有的各 +6 層），然後每種立即結算一次（層數不減）。
+   ba 黑死病：全體敵人各受到「身上持續傷害總層數 × 乞丐物攻 100%」的傷害（不吃防禦、吃易傷、不減層）。
+   bb 空城計：全隊（不含自己）行動提前 100%；全體敵人延後 100%（Boss 50%），不受 bossguard 上限。
+   特效：assets/fx/awk_{代號}.png（32 格、每格 384×216，tools/mk_awk7.py），全畫面播放 AWKV.DUR 秒（原本傳說特效 2.9 秒的 2 倍）。 */
+const AWKV={DUR:5.8,WA_SH:1,WA_T:2,WB_DR:.99,WB_M:300,PA_DR:.5,PA_T:2,PB_M:1200,PB_HEAL:.5,GA_M:500,GA_N:3,GB_E:2,GB_B:1,HA_M:2000,HB_M:120,HB_N:10,AA_M:300,AA_N:8,AB_L:6,BA_M:100,BB_E:1,BB_B:.5};
+const AWK={/* 範圍、特效高潮格（32 格，0 起算）、直式畫面版面 */
+ wa:{rg:"自己",c:16,l:"F"},wb:{rg:"全體敵人",c:20,l:"F"},pa:{rg:"我方全體",c:19,l:"F"},pb:{rg:"任意單體",c:17,l:"F"},
+ ga:{rg:"全體敵人",c:17,l:"R"},gb:{rg:"全體敵人",c:17,l:"F"},ha:{rg:"任意單體",c:20,l:"F"},hb:{rg:"全體敵人",c:17,l:"R"},
+ aa:{rg:"任意單體",c:11,l:"R"},ab:{rg:"全體敵人",c:17,l:"F"},ba:{rg:"全體敵人",c:17,l:"R"},bb:{rg:"我方全體",c:18,l:"F"}};
+(function(){
+  const canAwk=a=>!!(a&&a.side==="p"&&!a.dead&&a.p7&&AWK[a.p7]&&!a.awkUsed&&P7[a.p7]);
+  const E=()=>bAlive("e"),Pl=()=>bAlive("p");
+  const heal=(u,v)=>{const x=Math.max(0,Math.min(Math.floor(v),bMax(u)-u.hp));u.hp+=x;if(x)bFx(u,"+"+x,"heal");return x};
+  function cast(a,tid){
+    const R=bR(),k=a.p7,A=AWK[k],nm=P7[k].k;R.fx=[];a.awkUsed=1;a.cb=0;let tg=[];
+    bLog(`✨ ${a.name} 發動覺醒技「${nm}」！`);
+    if(A.rg==="任意單體"){const c=bPick(a,"任意單體");tg=[c.find(u=>u.id===tid)||c[0]].filter(Boolean)}
+    else if(A.rg==="全體敵人")tg=E();else if(A.rg==="我方全體")tg=R.units.filter(u=>u.side==="p");else tg=[a];
+    const phy=m=>bAtkV(a,"atk")*m/100,mag=m=>bAtkV(a,"matk")*m/100;
+    switch(k){
+      case"wa":a.sh+=Math.floor(a.hpMax*AWKV.WA_SH);a.shN=Math.max(a.shN||0,3);a.buf=a.buf.filter(b=>b.t!=="taunt");a.buf.push({t:"taunt",n:AWKV.WA_T,f:true});bFx(a,"不動如山","sh");break;
+      case"wb":R.p7rage={id:a.id,left:E().map(u=>u.id)};E().forEach(u=>{u.av=0;bFx(u,"被激怒","dmg")});bFx(a,"義憤招來","sh");break;
+      case"pa":R.units.filter(u=>u.side==="p").forEach(u=>{if(u.dead){u.dead=false;u.cut=0;u.hp=u.hpMax;u.av=bSpdAv(u);u.buf=[];u.bn=null;bFx(u,"復活","heal")}else heal(u,u.hpMax);
+        u.buf=u.buf.filter(b=>b.t!=="p7dr");u.buf.push({t:"p7dr",v:AWKV.PA_DR,n:AWKV.PA_T,f:true})});break;
+      case"pb":{let d=0;tg.forEach(t=>{d+=bHit(a,t,mag(AWKV.PB_M),{k:"dmg",src:"matk",m:AWKV.PB_M})});const P=Pl(),v=d*AWKV.PB_HEAL/Math.max(1,P.length);P.forEach(u=>heal(u,v));break}
+      case"ga":for(let i=0;i<AWKV.GA_N;i++)E().forEach(t=>bHit(a,t,mag(AWKV.GA_M),{k:"dmg",src:"matk",m:AWKV.GA_M}));break;
+      case"gb":E().forEach(t=>{t.av+=(t.boss?AWKV.GB_B:AWKV.GB_E)*bSpdAv(t);bFx(t,"時間停止","dmg")});break;
+      case"ha":tg.forEach(t=>{const d0=t.def;t.def=0;try{bHit(a,t,phy(AWKV.HA_M),{k:"dmg",src:"atk",m:AWKV.HA_M,fc:true})}finally{t.def=d0}});break;
+      case"hb":for(let i=0;i<AWKV.HB_N;i++){const L=E();if(!L.length)break;bHit(a,L[Math.floor(Math.random()*L.length)],phy(AWKV.HB_M),{k:"dmg",src:"atk",m:AWKV.HB_M})}break;
+      case"aa":{let t=tg[0];for(let i=0;i<AWKV.AA_N;i++){if(!t||t.dead){t=E().sort((x,y)=>x.hp-y.hp)[0];if(!t)break}bHit(a,t,phy(AWKV.AA_M),{k:"dmg",src:"atk",m:AWKV.AA_M})}break}
+      case"ab":{const v=Math.max(1,Math.floor(bAtkV(a,"atk")*DOT.K*(a.p7==="ab"&&typeof P7V!=="undefined"?P7V.AB_M:1)));
+        E().forEach(t=>{DOTS.dotAdd(a,t,"poison",AWKV.AB_L,v,false);["bleed","burn"].forEach(x=>{const o=t.dots&&t.dots[x];if(o&&o.n>0)o.n=Math.min(o.cap||DOT.CAP,o.n+AWKV.AB_L)})});
+        E().forEach(t=>{if(!t.dots)return;DOT.ORDER.forEach(x=>{const o=t.dots&&t.dots[x];if(o&&o.n>0&&!t.dead)bDeal(a,t,Math.max(1,o.n*o.v),false,"lb")})});break}
+      case"ba":E().forEach(t=>{const L=t.dots?Object.values(t.dots).reduce((s,o)=>s+(o.n||0),0):0;if(L>0)bDeal(a,t,Math.max(1,Math.floor(L*bAtkV(a,"atk")*AWKV.BA_M/100)),false);else bFx(t,"沒有持續傷害","miss")});break;
+      case"bb":Pl().forEach(u=>{if(u!==a){u.av=Math.max(0,u.av-bSpdAv(u));bFx(u,"行動提前","heal")}});E().forEach(t=>{t.av+=(t.boss?AWKV.BB_B:AWKV.BB_E)*bSpdAv(t);bFx(t,"行動延後","dmg")});break}
+    bAnim(a,nm,{k:"dmg",src:"atk"},A.rg,tg.length?tg:[a],"awk_"+k,{big:true,ns:/^我方|自己/.test(A.rg)});
+    bSummary(a,nm,tg);bKnock();bEnd(a)}
+  /* 指令與畫面 */
+  {const _bc=bCmd;bCmd=function(kind,tid){if(kind!=="awk")return _bc.apply(this,arguments);
+    const R=bR(),a=R&&bUnit(R.actor);if(!canAwk(a)||R.phase!=="cmd")return;cast(a,tid)}}
+  {const _ba=bAct;bAct=function(x,d){
+    if(x==="b-awk"){const R=bR();if(!R||R.phase!=="cmd"||performance.now()<(R.animEnd||0))return;const a=bUnit(R.actor),cv=ui.cv;if(!canAwk(a))return;
+      if(AWK[a.p7].rg==="任意單體"){cv.bsel=cv.bsel==="awk"?null:"awk";return}
+      cv.bsel=null;bCmd("awk",null);bNext();return}
+    return _ba.apply(this,arguments)}}
+  {const _bu=bUnitHtml;bUnitHtml=function(u,R,tgt){
+    if(R&&R.phase==="cmd"&&ui.cv&&ui.cv.bsel==="awk"&&u.side==="e"&&!u.dead){const a=bUnit(R.actor);if(canAwk(a))tgt=bPick(a,"任意單體").some(x=>x.id===u.id)}
+    return _bu.call(this,u,R,tgt)}}
+  {const st=document.createElement("style");
+   st.textContent=`.skbar.awk7{border-color:#ffd25a!important;background:linear-gradient(90deg,rgba(255,210,90,.22),rgba(120,60,200,.18))!important}.skbar.awk7 img{width:28px;height:28px;image-rendering:pixelated;margin-right:4px;vertical-align:middle}
+.skbar.awk7.used{filter:grayscale(1);opacity:.55}`+
+   Object.keys(AWK).map(k=>{const img=`background-image:url(${IP(`assets/fx/awk_${k}.png`)});background-size:3200% 100%;animation-timing-function:steps(32,jump-none);mix-blend-mode:normal;image-rendering:pixelated;opacity:0;animation-fill-mode:forwards;filter:brightness(.8) saturate(.95)`,
+     pt=AWK[k].l==="R"?"left:-100%!important;width:200%!important;translate:0 -50%!important":"width:100%!important;translate:-50% -50%!important";
+     return `html body .asfx.wide.awk_${k}{${img};aspect-ratio:16/9;height:auto;width:100%!important;left:50%!important;top:50%;translate:-50% -50%;z-index:8}html body .asfx.wide.awk_${k}.flp{transform:none}html body .asfx.wide.pt.awk_${k}{height:auto!important;aspect-ratio:16/9;top:50%!important;${pt}}`}).join("");
+   document.head.appendChild(st)}
+  {const _pb=pBattle;pBattle=function(){_pb.apply(this,arguments);
+    try{const R=S.run,a=R&&R.actor&&bUnit(R.actor);if(!R||R.phase!=="cmd"||!a||a.side!=="p"||!a.p7||!P7[a.p7])return;
+      const sk=document.querySelector("#modal .bcmd .skl");if(!sk||sk.querySelector(".awk7"))return;const x=P7[a.p7],used=!!a.awkUsed,sel=ui.cv&&ui.cv.bsel==="awk";
+      const tip=`<div class='mt'><div class='mtop'><b>覺醒技「${esc(x.k)}」</b></div><div>${esc(x.kd)}</div><div class='muted'>每場戰鬥限用一次・不耗魔力</div></div>`;
+      sk.insertAdjacentHTML("beforeend",`<div class="skbar SSR awk7${used?" dis used":""}${sel?" pick":""}" data-act="${used?"":"b-awk"}" data-tip="${esc(tip)}"><img src="${IP(`assets/icons/skill/awk_${a.p7}.png`)}" alt=""><b>${esc(x.k)}</b><span class="lv">覺醒</span><span class="own">${used?"這場已使用":"每場一次・不耗魔"}・${esc(AWK[a.p7].rg)}</span></div>`)}catch(e){console.warn("[awk7]",e)}}}
+  /* 特效：自己畫（32 格、播放時間比原本傳說特效長，skills2 的 bAnimEls 4.2 秒後就不再畫） */
+  {const _an=bAnim;bAnim=function(a,name,fx,range,tg,sfx){const r=_an.apply(this,arguments),R=bR();
+    if(R&&R.anim&&typeof sfx==="string"&&sfx.indexOf("awk_")===0){const A=R.anim,c=AWK[sfx.slice(4)].c,need=A.t0+(A.imp-c/32*AWKV.DUR*A.k+AWKV.DUR*A.k*.97+.1)*1000;if(R.animEnd<need)R.animEnd=need}
+    return r}}
+  {const _ae=bAnimEls;bAnimEls=function(R,layer){let h=_ae.apply(this,arguments);const A=R&&R.anim;
+    if(layer==="back"||!A||typeof A.sfx!=="string"||A.sfx.indexOf("awk_")!==0)return h;
+    const sf=A.sfx,c=AWK[sf.slice(4)].c,k=A.k||1,dur=AWKV.DUR*k,el=(performance.now()-A.t0)/1000;
+    h=(h||"").replace(new RegExp('<i class="bfe asfx[^"]*\\b'+sf+'\\b[^"]*" style="[^"]*"></i>',"g"),"");
+    if(el>A.imp-c/32*dur+dur+.3)return h;
+    const PT=typeof bPortrait==="function"&&bPortrait(),e=`<i class="bfe asfx wide${PT?" pt":""} ${sf}" style="animation-delay:${((A.imp-c/32*dur)-el).toFixed(3)}s;animation-duration:${dur.toFixed(2)}s"></i>`;
+    return h?(h.indexOf("</div>")>=0?h.replace(/<\/div>$/,e+"</div>"):h+e):`<div class="bfel">${e}</div>`}}
+  /* 義憤招來：敵人只能打他、他受到傷害 −99%、反擊 300%；聖域降臨：受到傷害 −50% */
+  {const _bp=bPick;bPick=function(a,range,fx){const l=_bp.apply(this,arguments),R=bR(),g=R&&R.p7rage;
+    if(g&&a&&a.side==="e"&&SINGLE.has(range)&&range!=="我方單體"&&g.left.includes(a.id)){const w=bUnit(g.id);if(w&&!w.dead)return[w]}
+    return l}}
+  {const _bd=bDeal;bDeal=function(src,t,d,crit,tag){const R=bR();
+    if(t&&t.side==="p"&&!t.dead&&d>0){const g=R&&R.p7rage;if(g&&g.id===t.id)d=Math.max(1,Math.round(d*(1-AWKV.WB_DR)));
+      const b=t.buf&&t.buf.find(x=>x.t==="p7dr");if(b)d=Math.max(1,Math.round(d*(1-b.v)))}
+    return _bd.call(this,src,t,d,crit,tag)}}
+  {const _be=bEnd;bEnd=function(a){const R=bR(),g=R&&R.p7rage;
+    if(g&&a&&a.side==="e"){g.left=g.left.filter(id=>id!==a.id);const w=bUnit(g.id);if(!g.left.length||!w||w.dead){R.p7rage=null;bLog("「義憤招來」結束。")}}
+    return _be.apply(this,arguments)}}
+  if(typeof P7V!=="undefined"){/* 義憤招來期間反擊 300%：pass7 讀 P7V.WB_M，這裡在敵人行動時暫時換掉 */
+    const _bx=bExec;bExec=function(a){const R=bR(),g=R&&R.p7rage;if(!g||!a||a.side!=="e")return _bx.apply(this,arguments);
+      const o=P7V.WB_M;P7V.WB_M=AWKV.WB_M;try{return _bx.apply(this,arguments)}finally{P7V.WB_M=o}}}
+  /* 自動戰鬥 */
+  {const _af=afDecide;afDecide=function(R){
+    try{const a=bUnit(R.actor);if(canAwk(a)&&E().length){const k=a.p7,P=R.units.filter(u=>u.side==="p"),dead=P.filter(u=>u.dead).length,boss=E().some(u=>u.boss);
+      let go=false,tid=null;
+      if(k==="pa")go=dead>0||Pl().reduce((s,u)=>s+u.hp/u.hpMax,0)/Math.max(1,Pl().length)<.4;
+      else go=boss;
+      if(go){if(AWK[k].rg==="任意單體"){const c=bPick(a,"任意單體");const t=c.slice().sort((x,y)=>(y.boss?1:0)-(x.boss?1:0)||y.hp-x.hp)[0];if(!t)go=false;else tid=t.id}
+        if(go){bCmd("awk",tid);return true}}}}catch(e){console.warn("[awk7]",e)}
+    return _af.apply(this,arguments)}}
+  if(typeof STATUS!=="undefined")STATUS.p7dr=["聖域","bf","🕊"];
+  if(typeof bTags==="function"){const _bt=bTags;bTags=function(u){let h=_bt.apply(this,arguments)||"";
+    try{const b=u&&!u.dead&&u.buf&&u.buf.find(x=>x.t==="p7dr");if(b)h+=`<i class="tg2 bf" data-tip="${esc(`<div class='mt'><div class='mtop'><b>聖域</b></div><div>受到的傷害 −${Math.round(b.v*100)}%</div><div class='muted'>剩餘 ${b.n} 回合</div></div>`)}"><span class="tgi">🕊</span><em>${b.n}</em></i>`;
+      const R=bR();if(R&&R.p7rage&&R.p7rage.id===u.id)h+=`<i class="tg2 bf" data-tip="${esc("<div class='mt'><div class='mtop'><b>義憤招來</b></div><div>敵人這一輪只能打他，他受到的傷害 −99%</div></div>")}"><span class="tgi">😡</span><em></em></i>`}catch(e){}
+    return h}}
+  BR7.LIVEK=1;
+  window.AWK7={AWK,AWKV,cast};
 })();
 /* ===== 進王關換背景的橫移轉場（V241）：覆蓋層，接在 sprite2.js 之後 =====
    對象：有王關背景（bgBoss）而且沒有 trans 的關卡（目前是第五、六關；第四關有 trans，仍播銀白漩渦）。
