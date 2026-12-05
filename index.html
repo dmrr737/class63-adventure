@@ -1090,7 +1090,7 @@ const STATN={hp:"生命",mp:"魔力",spd:"速度",atk:"物理攻擊",matk:"魔�
 const CB={戰士:{hp:.20,atk:.20,matk:0,spd:.05,def:.50,mdef:0.1},巫師:{hp:.15,atk:0,matk:.25,spd:.10,def:-.20,mdef:0.5},牧師:{hp:.30,atk:0,matk:.15,spd:.05,def:.20,mdef:0.5},獵人:{hp:.10,atk:.15,matk:0,spd:.15,def:0,mdef:0},刺客:{hp:.05,atk:.10,matk:.10,spd:.20,def:-.20,mdef:-0.2},乞丐:{hp:-.25,atk:0,matk:0,spd:.50,def:-.30,mdef:-0.3}};
 const PB={戰士:{n:"將軍",hp:.30,atk:.35,matk:0,spd:.15,def:.80,mdef:0.2},巫師:{n:"魔導士",hp:.25,atk:0,matk:.55,spd:.20,def:-.10,mdef:0.8},牧師:{n:"主教",hp:.45,atk:0,matk:.25,spd:.10,def:.35,mdef:0.8},獵人:{n:"神射手",hp:.20,atk:.25,matk:0,spd:.30,def:.10,mdef:0.1},刺客:{n:"殺手",hp:.10,atk:.20,matk:.20,spd:.35,def:-.10,mdef:-0.1},乞丐:{n:"角頭",hp:.10,atk:0,matk:0,spd:.70,def:-.20,mdef:-0.2}};
 const pctTxt=b=>Object.keys(STATN).filter(k=>b[k]).map(k=>`總${STATN[k]}${b[k]>0?"+":""}${Math.round(b[k]*100)}%`).join("、");
-const roleName=s=>{for(let t=promoTier(s);t>=1;t--){const b=TIERS[t]&&TIERS[t].b[s.cls];if(b)return b.n}return s.cls};
+const roleName=s=>{for(let t=promoTier(s);t>=1;t--){const b=typeof tierB==="function"?tierB(t,s):TIERS[t]&&TIERS[t].b[s.cls];if(b)return b.n}return s.cls};
 const level=s=>Math.max(1,Math.min(MAXLV,s.lv||1));
 function equipBonus(s){const o={hp:0,mp:0,spd:0,atk:0,matk:0,def:0,mdef:0,hpP:0,mpP:0,spdP:0,crit:0,critD:0,critX:1,atkPerSpd:0,fundM:0,healM:0},sc={};
   Object.values(s.equip||{}).forEach(id=>{const p=S.pool.find(x=>x.id===id),d=p&&GEARDEF[p.gid];if(d&&!reqMiss(s,d).length){for(const k in d.fx)o[k]=(o[k]||0)+d.fx[k];if(d.set)sc[d.set]=(sc[d.set]||0)+1}});
@@ -8589,6 +8589,145 @@ const p6Box=(k,pre)=>p5Box(k,pre).replace(`「${esc(P5[k].n)}」`,`「${esc(P5[k
 @keyframes stu6g{0%,100%{filter:drop-shadow(0 0 2px rgba(255,220,110,.95)) drop-shadow(0 0 7px rgba(255,190,40,.6))}50%{filter:drop-shadow(0 0 4px rgba(255,232,150,1)) drop-shadow(0 0 14px rgba(255,200,60,.85))}}`;document.head.appendChild(st)}
 {const _sp=sprite;sprite=function(s,px){const h=_sp.apply(this,arguments);return p6On(s)&&typeof h==="string"?h.replace('class="stu stu5"','class="stu stu5 stu6"'):h}}
 window.TIER6={PB6,SK_COST,P6M,skMax,skCost,skLock};
+/* ===== 400 分支升階 第 1 步 tier7.js（V382）：覆蓋層，接在 tier6.js 之後 =====
+   設計見 86_等級上限500設計.md「第 7 階（Lv.400）分支升階」（老師 12/4、12/5 決定）。這一步做：
+   ①第 7 階資料 PB7（每職業 A／B 兩條路線，能力加成見 86 的 12/5 表）；TIERS[7].br(s) 依 s.br（"A"／"B"）回傳該路線。
+     條件 Lv.400、19 枚徽章、無盡之塔 220 層。jobOf 重新定義成會看路線；roleName 另有線上文字取代（見 tools/build_v382.py）。
+   ②授階教堂：第 6 階達標後顯示兩張路線卡片（加成、分支被動、覺醒技、造型預覽），選一張進階；
+     第 7 階以後可以重選：第一次免費，之後每次 50 個始源碎片（BR7.COST）；s.brN＝已重選次數。老師管理頁可免費直接設定路線。
+   ③立繪：assets/char/{職業}{性別}{a,b}7.png＋…7m.png（tools/mk_char7.py；24 張，每格 188×196），STU.key＝例如 wma7。
+     畫法照 sprite5.js（.stu7／.sp7i、行動順序縮圖、戰鬥中放大 ZB、名字上移）。
+   ④分支被動與覺醒技：只有圖示與說明文字（P7），標示「即將開放」；效果在第 2、3 步做。
+     圖示 assets/icons/passive/p7_{代號}.png、assets/icons/skill/awk_{代號}.png（代號＝職業 w/g/p/h/a/b＋路線 a/b）。
+   另：調整等級工具把角色降到 400 以下時 tierFix 會退回第 6 階（s.br 保留，再升階時重新選）；testMaxUp 給測試角色路線（男 A、女 B）。 */
+const PB7={
+ 戰士:{A:{n:"永恆壁壘",hp:1.35,atk:1.05,matk:0,spd:.45,def:2.00,mdef:1.25},B:{n:"怒罰戰神",hp:1.35,atk:1.45,matk:0,spd:.45,def:1.80,mdef:1.05}},
+ 牧師:{A:{n:"永生恩典",hp:1.80,atk:0,matk:1.15,spd:.50,def:1.25,mdef:1.25},B:{n:"冥光主教",hp:1.40,atk:0,matk:1.35,spd:.50,def:1.35,mdef:1.35}},
+ 巫師:{A:{n:"萬法源流",hp:1.15,atk:0,matk:1.80,spd:.55,def:.70,mdef:1.70},B:{n:"時之守望者",hp:1.15,atk:0,matk:1.40,spd:.75,def:.70,mdef:1.90}},
+ 獵人:{A:{n:"天眼神射",hp:.95,atk:1.60,matk:0,spd:.60,def:.90,mdef:.90},B:{n:"蒼穹箭皇",hp:1.15,atk:1.20,matk:0,spd:.80,def:.90,mdef:.90}},
+ 刺客:{A:{n:"一閃斷魂",hp:.95,atk:1.60,matk:.80,spd:.80,def:.50,mdef:.50},B:{n:"蝕骨毒皇",hp:1.15,atk:1.20,matk:.90,spd:.90,def:.50,mdef:.50}},
+ 乞丐:{A:{n:"腐朽帝君",hp:1.05,atk:0,matk:0,spd:1.20,def:1.00,mdef:1.00},B:{n:"神算軍師",hp:1.05,atk:0,matk:0,spd:1.60,def:.80,mdef:.80}}};
+const PROMO_LV7=400,PROMO_STAGES7=19,PROMO_TOWER7=220;
+const br7=s=>s&&typeof promoTier==="function"&&promoTier(s)>=7?(s.br==="B"?"B":"A"):null;
+TIERS[7]={b:Object.fromEntries(Object.keys(PB7).map(c=>[c,PB7[c].A])),br:s=>PB7[s.cls]&&PB7[s.cls][s.br==="B"?"B":"A"],lv:PROMO_LV7,stages:PROMO_STAGES7,tower:PROMO_TOWER7};
+function tierB(t,s){const T=TIERS[t];if(!T||!s)return null;return T.br?T.br(s):T.b[s.cls]}
+jobOf=function(s){if(!s)return{};for(let t=promoTier(s);t>=0;t--){const b=tierB(t,s);if(b)return b}return{}};
+/* ④ 分支被動與覺醒技（說明文字；效果下一步才做） */
+const P7={
+ wa:{p:"鐵壁守護",pd:"敵人的單體攻擊有 50% 機率改打自己；自己受到的傷害 −25%。",k:"不動如山",kd:"獲得等同生命上限 100% 的護盾，並嘲諷全體敵人 2 回合（單體攻擊只能打自己）。"},
+ wb:{p:"怒罰反擊",pd:"被敵人的單體攻擊命中後（還活著時），立刻對攻擊者反擊 200% 物理傷害。",k:"義憤招來",kd:"把所有敵人的行動條拉到最前面，讓牠們依序全部攻擊自己，每一下都觸發 300% 反擊；這一輪自己受到的傷害 −99%。"},
+ pa:{p:"聖療守護",pd:"隊友生命第一次低於 30% 時自動回復生命上限 30%；隊友受到致命傷害時改成留下 1 點生命（各每場一次）。",k:"聖域降臨",kd:"復活所有倒下的隊友、全隊生命補滿，全隊 2 回合受到的傷害 −50%（無盡之塔也有效）。"},
+ pb:{p:"冥光汲取",pd:"暗影模式的傷害由治療量的 70% 提高到 100%；暗影傷害的 20% 平均治療全隊。",k:"靈魂收割",kd:"單體 1200% 魔法傷害，造成傷害的 50% 平均治療全隊。"},
+ ga:{p:"連鎖法術",pd:"施放群體技能後有 50% 機率再發動一次（不耗魔力）；成功時還有 25%、12.5%……的機率繼續發動。",k:"天災降臨",kd:"對全體敵人造成火、冰、雷 3 段各 500% 魔法傷害。"},
+ gb:{p:"時間拖曳",pd:"每次攻擊命中的敵人行動延後 10%（Boss 5%）；自己速度 +20%。",k:"時間停止",kd:"全體敵人暫停 2 回合（Boss 1 回合），我方在這期間連續行動。"},
+ ha:{p:"弱點看穿",pd:"單體攻擊無視敵人 40% 物理防禦；對生命高於 70% 的敵人傷害 +30%。",k:"徒星之矢",kd:"單體 2000% 物理傷害，必定暴擊、無視全部物理防禦。"},
+ hb:{p:"多重箭矢",pd:"群體技能多射一輪 40% 的傷害；普通攻擊改成同時射 2 個隨機敵人。",k:"萬箭齊發",kd:"10 段各 120% 物理傷害，每段隨機挑選敵人。"},
+ aa:{p:"處決本能",pd:"對生命低於 50% 的敵人傷害 +40%；擊倒敵人後自己行動提前 50%。",k:"千刃絕殺",kd:"單體連續 8 刃各 300% 物理傷害，目標倒下時自動換下一個敵人。"},
+ ab:{p:"劇毒浸潤",pd:"每次攻擊附帶 1 層毒；毒的每層傷害 +30%。",k:"萬毒歸宗",kd:"全體敵人身上的灼傷、流血、毒各 +6 層，並立刻結算一次。"},
+ ba:{p:"瘟疫蔓延",pd:"持續傷害的疊層上限 +5；每次結算時，每種持續傷害有 30% 機率傳 1 層給另一個敵人。",k:"黑死病",kd:"全體敵人各受到「自己身上持續傷害總層數 × 100%」的傷害。"},
+ bb:{p:"計謀過人",pd:"每次行動後，隨機一位隊友行動提前 30%、攻擊 +20%（1 回合）；拖延戰術可以對 Boss 施放。",k:"空城計",kd:"全隊行動提前 100%、全體敵人延後 100%（Boss 50%）。"}};
+const BR7={COST:50,SOON:"即將開放"};
+const p7Code=(cls,br)=>P4K[cls]?P4K[cls]+(br==="B"?"b":"a"):null;
+const p7Box=(code,pre,soon=true)=>{const x=P7[code];if(!x)return"";
+  const ic=(src,t)=>`<span class="p4ic p7ic" style="--c:#c9a03a">${t[0]}<img src="${IP(src)}" alt="" onerror="this.remove()"></span>`;
+  const tag=soon?` <span class="tag p7soon">${BR7.SOON}</span>`:"";
+  return `<div class="p4ps" data-p7="${code}">${ic(`assets/icons/passive/p7_${code}.png`,x.p)}<div class="p4t"><b>${pre||""}分支被動「${esc(x.p)}」</b>${tag}<div>${esc(x.pd)}</div></div></div>
+<div class="p4ps" data-k7="${code}">${ic(`assets/icons/skill/awk_${code}.png`,x.k)}<div class="p4t"><b>${pre||""}覺醒技「${esc(x.k)}」</b>${tag}<div>${esc(x.kd)}　<span class="muted">（每場限用一次、不耗魔力、不占技能欄）</span></div></div></div>`};
+/* ③ 立繪 */
+const SPR7={FW:188,FH:196,Z:1.3,ZB:1.55,LOW:12,BOT:193,PAD:22,fx:94,NT:20,
+ fy:{"wma":94,"wmb":103,"wfa":105,"wfb":109,"gma":66,"gmb":91,"gfa":94,"gfb":113,"pma":93,"pmb":107,"pfa":89,"pfb":97,"hma":103,"hmb":92,"hfa":88,"hfb":86,"ama":90,"amb":78,"afa":89,"afb":85,"bma":104,"bmb":103,"bfa":93,"bfb":105}};
+Object.keys(SPR7.fy).forEach(g=>{STU.src[g+"7"]=`assets/char/${g}7.png`;STU.src[g+"7m"]=`assets/char/${g}7m.png`;STU.orig[g+"7"]="銀白"});
+{const _k=STU.key;STU.key=function(s){const g=_k.call(this,s),b=br7(s);if(!b)return g;const k=g.slice(0,2)+b.toLowerCase()+"7";return this.src[k]?k:g}}
+const sp7On=s=>!!s&&/7$/.test(STU.key(s));
+{const Z=SPR7.Z,W=SPR7.FW*Z,H=SPR7.FH*Z,st=document.createElement("style");
+ st.textContent=`.stu.stu7{position:relative;animation:none;background:none;overflow:visible;margin-top:calc(var(--k)*${SPR7.PAD}px)}
+.stu7>.sp7i{display:block;position:absolute;left:calc(var(--k)*-${(W/2-36).toFixed(1)}px);top:var(--t7);width:calc(var(--k)*${W.toFixed(1)}px);height:calc(var(--k)*${H.toFixed(1)}px);background-repeat:no-repeat;background-size:calc(var(--k)*${(W*8).toFixed(1)}px) calc(var(--k)*${H.toFixed(1)}px);animation:stuf7 1.2s steps(8) infinite;pointer-events:none}
+@keyframes stuf7{from{background-position:0 0}to{background-position:calc(var(--k)*-${(W*8).toFixed(1)}px) 0}}
+.row>.stu.stu7{margin:calc(var(--k)*72px) calc(var(--k)*70px) 0 calc(var(--k)*70px)}
+.bu.t7 .sp7i{transform:scale(${(SPR7.ZB/Z).toFixed(4)});transform-origin:50% ${(SPR7.BOT/SPR7.FH*100).toFixed(2)}%}
+.bu.t7 .bname{position:relative;z-index:6}
+.br7g{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
+@media (max-width:760px){.br7g{grid-template-columns:1fr}}
+.br7c{border:2px solid #6d5a2e;background:rgba(30,22,48,.75);padding:10px 12px;border-radius:6px}
+.br7c.cur{border-color:#ffd25a;box-shadow:0 0 0 2px rgba(255,210,90,.35)}
+.br7c h4{margin:0 0 4px;color:#ffd25a;font-size:18px}
+.br7c .br7pv{display:flex;align-items:flex-end;justify-content:center;min-height:150px;padding-top:66px;margin-bottom:8px}
+.p7soon{background:#5b4a1e;color:#ffe9a8;font-size:11px;padding:0 5px;vertical-align:middle}`;document.head.appendChild(st)}
+{const _sp=sprite;sprite=function(s,px){const h=_sp.apply(this,arguments);if(!sp7On(s)||typeof h!=="string")return h;
+  const top=`calc(var(--k)*${-(SPR7.BOT*SPR7.Z-110-SPR7.LOW).toFixed(1)}px)`;
+  const bg=h.match(/background-image:url\(([^)]*)\);/),dl=h.match(/animation-delay:[^"]*/);
+  return h.replace('class="stu"','class="stu stu7"').replace(bg?bg[0]:"\u0000","").replace("></i>",`><i class="sp7i" style="--t7:${top};${bg?`background-image:url(${bg[1]});`:""}${dl?dl[0]:""}"></i></i>`)}}
+{const _bp=bPort;bPort=function(u,sq){const h=_bp.apply(this,arguments),s=u&&u.side==="p"&&stu(u.sid);if(!sp7On(s)||typeof h!=="string")return h;
+  const Z=SPR7.Z,fy=(SPR7.fy[STU.key(s).slice(0,3)]||95)*Z,fx=SPR7.fx*Z,W=SPR7.FW*8*Z,H=SPR7.FH*Z,v=n=>`calc(var(--tw)*${n.toFixed(3)})`;
+  const css=sq?`background-size:${v(W/96)} ${v(H/96)};background-position:${v(-(fx-42)/96)} ${v(-(fy-40)/96)}`:`background-size:${v(W/155)} ${v(H/155)};background-position:${v(-(fx-73)/155)} ${v(-(fy-34)/155)}`;
+  return h.replace(/background-size:[^"]*/,css)}}
+{const _bu=bUnitHtml;bUnitHtml=function(u,R,tgt){const h=_bu.apply(this,arguments),s=u&&u.side==="p"&&stu(u.sid);if(!sp7On(s)||typeof h!=="string")return h;
+  const km=h.match(/--k:([\d.]+)/),k=km?+km[1]:1;
+  const d=Math.max(0,Math.round(k*(SPR7.PAD+(SPR7.BOT-SPR7.NT)*SPR7.ZB-110-SPR7.LOW)+4));
+  return h.replace(/class="bu /,'class="bu t7 ').replace('<span class="bname">',`<span class="bname" style="top:-${d}px">`)}}
+/* ② 升階流程 */
+{const _pn=promoNext;promoNext=function(s){const r=_pn.apply(this,arguments);
+  if(r&&r.tier===7&&PB7[s.cls]){const A=PB7[s.cls].A,B=PB7[s.cls].B;return Object.assign({},r,{n:`${A.n}／${B.n}`,b:A,br:1})}return r}}
+const br7Fake=(s,b)=>Object.assign({},s,{promoted:true,promoted2:true,promoted3:true,promoted4:true,tier:7,br:b});
+function br7Card(s,b,mode,ok){const x=PB7[s.cls][b],code=p7Code(s.cls,b),cur=mode==="cur";
+  let btn="";
+  if(mode==="new"){const on=ui.cf==="br7"+b;btn=`<button class="btn good" data-act="cv-br7" data-br="${b}" ${ok?"":"disabled"}>${on?"再按一次確認進階":"選擇「"+esc(x.n)+"」"}</button>`}
+  else if(mode==="re"){const c=(s.brN||0)>=1?BR7.COST:0,on=ui.cf==="br7r"+b;
+    btn=`<button class="btn" data-act="cv-br7" data-br="${b}" ${c&&(s.shard||0)<c?"disabled":""}>${on?"再按一次確認重選":`重選成「${esc(x.n)}」（${c?c+" 個始源碎片":"免費"}）`}</button>`}
+  return `<div class="br7c${cur?" cur":""}"><h4>${b} 路線：${esc(x.n)}${cur?' <span class="tag">目前的路線</span>':""}</h4>
+<div class="br7pv">${sprite(br7Fake(s,b),6)}</div>
+<p class="muted" style="margin:4px 0">加成：${pctTxt(x)}</p>${p7Box(code)}<div class="row" style="margin-top:8px">${btn}</div></div>`}
+{const _pc=pChapel;pChapel=function(){
+  const s=ui.sid&&stu(ui.sid);
+  if(!s||!s.ready||!PB7[s.cls])return _pc.apply(this,arguments);
+  const t=promoTier(s),nx=promoNext(s);
+  if(!(t>=7||(nx&&nx.tier===7)))return _pc.apply(this,arguments);
+  const M=ui.msg?`<p><b>${esc(ui.msg)}</b></p>`:"";let blk;
+  if(t>=7){const cur=br7(s),o=cur==="A"?"B":"A",c=(s.brN||0)>=1?BR7.COST:0;
+    blk=`<h3>第 7 階・分支路線</h3><p class="muted">目前是「${esc(PB7[s.cls][cur].n)}」。可以改走另一條路線：第一次重選免費，之後每次 ${BR7.COST} 個始源碎片（你有 ${s.shard||0} 個；下次重選${c?`要 ${c} 個`:"免費"}）。</p>
+<div class="br7g">${br7Card(s,cur,"cur")}${br7Card(s,o,"re")}</div>`}
+  else{const rq=promoReq(s,nx),ok=rq.every(x=>x[1]);
+    blk=`<h3>第 7 階・分支升階</h3><p class="muted">從這一階開始要在兩條路線中選一條。兩條路線的能力加成總量相同，差別在「分支被動」和「覺醒技」。選好以後還可以重選（第一次免費，之後每次 ${BR7.COST} 個始源碎片）。</p>${promoReqHtml(rq)}${ok?"":'<p class="muted">條件還沒達成。</p>'}
+<div class="br7g">${br7Card(s,"A","new",ok)}${br7Card(s,"B","new",ok)}</div>`}
+  chapelModal("授階教堂",`${M}<div class="row" style="align-items:flex-start;gap:16px">${sprite(s,6)}<div style="flex:1;min-width:180px"><div><span class="tag">${esc(roleName(s))}</span> <b>${esc(s.name)}</b>　Lv.${level(s)}</div><p class="muted" style="margin:4px 0">目前加成：${pctTxt(curBonus(s))}</p></div></div>${blk}
+  <p style="margin-top:12px"><button class="btn alt" data-act="cv-chapel-back">換人</button></p>`,"chapel")}}
+{const _ca=cvAct;cvAct=function(a,d){
+  if(a==="cv-promo"){const s=stu(ui.sid),nx=promoNext(s);if(nx&&nx.tier===7)return}
+  if(a==="cv-br7"){const s=stu(ui.sid),b=d&&d.br==="B"?"B":d&&d.br==="A"?"A":null;if(!s||!b||!PB7[s.cls])return;
+    const x=PB7[s.cls][b];
+    if(promoTier(s)<7){const nx=promoNext(s);if(!nx||nx.tier!==7||!promoOk(s,nx))return;
+      if(ui.cf!=="br7"+b){ui.cf="br7"+b;ui.msg="";return}
+      ui.cf=null;const from=roleName(s);setTier(s,7);s.br=b;
+      addLog(`${s.name} 在授階教堂進階了職業：${from} → ${x.n}（${b} 路線）`);ui.msg=`進階成功！你現在是「${x.n}」。`;try{save()}catch(e){}return}
+    if(br7(s)===b)return;
+    const c=(s.brN||0)>=1?BR7.COST:0;
+    if(c&&(s.shard||0)<c){ui.cf=null;ui.msg=`始源碎片不足（需要 ${c}，目前 ${s.shard||0}）。`;return}
+    if(ui.cf!=="br7r"+b){ui.cf="br7r"+b;ui.msg=`確定要改走「${x.n}」嗎？${c?`會花掉 ${c} 個始源碎片。`:"這次免費。"}再按一次確認。`;return}
+    ui.cf=null;const from=roleName(s);if(c)s.shard-=c;s.brN=(s.brN||0)+1;s.br=b;
+    addLog(`${s.name} 在授階教堂重選路線：${from} → ${x.n}${c?`（花費 ${c} 個始源碎片）`:"（免費）"}`);ui.msg=`重選成功！你現在是「${x.n}」。`;try{save()}catch(e){}return}
+  return _ca.apply(this,arguments)}}
+/* 旅店角色頁：第 7 階顯示分支被動與覺醒技；可以升第 7 階時說明兩條路線 */
+{const _pb=promoBlock;promoBlock=function(s){let h=_pb.apply(this,arguments);if(typeof h!=="string"||!s||!PB7[s.cls])return h;
+  const nx=promoNext(s);
+  if(nx&&nx.tier===7){const A=PB7[s.cls].A,B=PB7[s.cls].B;
+    h=h.replace(/<p class="muted">到聖塔廣場的「授階教堂」可以進階成[^]*?<\/p>/,`<p class="muted">到聖塔廣場的「授階教堂」可以選擇一條路線進階：「${esc(A.n)}」（${pctTxt(A)}）或「${esc(B.n)}」（${pctTxt(B)}）（條件：Lv.${nx.lv}、${nx.stages} 枚徽章、無盡之塔 ${nx.tower} 層）。</p>`)}
+  const b=br7(s);if(b)h+=p7Box(p7Code(s.cls,b));
+  return h}}
+/* 老師管理頁：免費設定路線 */
+{const _ah=adminHtml;adminHtml=function(){const h=_ah.apply(this,arguments),L=S.students.filter(s=>promoTier(s)>=7&&PB7[s.cls]),q=ui.br7a||{};
+  const tool=`<h3>第 7 階分支路線</h3>${L.length?`<div class="row"><label class="f">學生<select id="br7-sid">${L.map(s=>`<option value="${s.id}" ${q.sid===s.id?"selected":""}>${s.no?esc(s.no)+" ":""}${esc(s.name)}（${esc(roleName(s))}）</option>`).join("")}</select></label><label class="f">路線<select id="br7-br"><option value="A">A 路線</option><option value="B" ${q.br==="B"?"selected":""}>B 路線</option></select></label><button class="btn" data-act="br7-set">設定路線（免費）</button></div>`:'<p class="muted">目前還沒有完成第 7 階（Lv.400）升階的同學。</p>'}
+  <p class="muted">學生自己在授階教堂重選：第一次免費，之後每次 ${BR7.COST} 個始源碎片。老師在這裡設定不花碎片，也不算一次重選。</p>`;
+  return h.replace("<h3>備份與還原</h3>",tool+"<h3>備份與還原</h3>")}}
+{const _a=act;act=function(a,d){
+  if(a==="br7-set"){if(need()!=="teacher")return;touch();
+    const sid=($("#br7-sid")||{}).value,s=stu(sid),b=($("#br7-br")||{}).value==="B"?"B":"A";ui.br7a={sid,br:b};
+    if(!s||promoTier(s)<7||!PB7[s.cls]){ui.msg="請選擇已完成第 7 階升階的學生。";render();return}
+    const from=roleName(s);s.br=b;addLog(`老師把 ${s.name} 的路線設為「${PB7[s.cls][b].n}」（原本是「${from}」）`);ui.msg=`${s.name} 現在是「${PB7[s.cls][b].n}」。`;try{save()}catch(e){}render();return}
+  return _a.apply(this,arguments)}}
+/* 測試角色：完全培養時給路線（男 A、女 B），12 位剛好看到 12 種造型；塔層數提高到第 7 階條件 */
+if(typeof TMAX==="object")TMAX.tower=Math.max(TMAX.tower,PROMO_TOWER7);
+{const _tm=testMaxUp;testMaxUp=function(s){const r=_tm.apply(this,arguments);if(s&&promoTier(s)>=7&&!s.br)s.br=s.gender==="女"?"B":"A";return r}}
+window.TIER7={PB7,P7,SPR7,BR7,br7,tierB};
 /* ===== 進王關換背景的橫移轉場（V241）：覆蓋層，接在 sprite2.js 之後 =====
    對象：有王關背景（bgBoss）而且沒有 trans 的關卡（目前是第五、六關；第四關有 trans，仍播銀白漩渦）。
    效果：仿小鎮換場景的橫移（同樣的 .6 秒與緩動曲線）：舊背景往左滑出、王關背景從右邊滑入，王關敵人跟著從右邊進場，我方留在原地。
