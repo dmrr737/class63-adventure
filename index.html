@@ -9038,6 +9038,55 @@ const AWK={/* 範圍、特效高潮格（32 格，0 起算）、直式畫面版�
   BR7.LIVEK=1;
   window.AWK7={AWK,AWKV,cast};
 })();
+/* ===== 勳章欄 medal.js（V386）：覆蓋層，接在 awk7.js 之後 =====
+   86：「400 級：勳章欄第一格；450 級：勳章欄第二格，不能裝備重複的道具」。86 沒寫勳章欄放什麼，這裡先照最直接的解讀做（待老師確認）：
+   ①勳章欄＝額外的飾品欄：可以放「飾品」部位的裝備（例如維達之眼、海洋之心、鐵胃勳章、BB玩偶服以外的各關限定飾品、一般傳說飾品），效果和穿在飾品欄一樣。
+   ②Lv.400 開第 1 格（s.equip.md1），Lv.450 開第 2 格（s.equip.md2）。看等級，不看升階。
+   ③不能重複：飾品欄、勳章欄之間同一種裝備（同 gid）只能出現一次。
+   ④套裝裝備（神話飾品等有 set 的）不能放，避免多算套裝件數。
+   做法：s.equip 多兩個鍵 md1／md2，equipBonus、熔解、出售都是讀 Object.values(s.equip)，所以效果自動生效。
+   旅店背包分頁在「目前裝備」表格下面插入勳章欄（data-act md-eq／md-uneq）；已放在勳章欄的裝備不能再點穿到飾品欄；自動裝備後若飾品欄和勳章欄重複，勳章欄那格卸下。
+   調整等級工具降級、旅店開頁、開戰時會檢查格數（mdFix）。 */
+const MEDAL={LV:[400,450],KEYS:["md1","md2"]};
+(function(){
+  const nSlot=s=>MEDAL.LV.filter(l=>level(s)>=l).length;
+  const gidOf=id=>{const p=S.pool.find(x=>x.id===id);return p&&p.gid};
+  const ok=(s,p)=>{const d=p&&p.type==="gear"&&GEARDEF[p.gid];return !!(d&&d.slot==="acc"&&!d.set&&!reqMiss(s,d).length&&invCount(s,p.id)>0)};
+  function mdFix(s){if(!s||!s.equip)return;const n=nSlot(s);
+    MEDAL.KEYS.forEach((k,i)=>{const id=s.equip[k];if(!id)return;const p=S.pool.find(x=>x.id===id);
+      if(i>=n||!ok(s,p)||[s.equip.acc,...MEDAL.KEYS.slice(0,i).map(x=>s.equip[x])].some(o=>o&&gidOf(o)===p.gid))delete s.equip[k]})}
+  window.mdFix=mdFix;
+  {const st=document.createElement("style");st.textContent=`.mdrow{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin:4px 0 8px}.mdrow .mdc{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:86px}.mdlist{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}.mdlist .mdi{display:flex;flex-direction:column;align-items:center;gap:4px}`;document.head.appendChild(st)}
+  {const _pi=pInn;pInn=function(){const s0=ui.sid&&stu(ui.sid);if(s0)mdFix(s0);_pi.apply(this,arguments);
+    try{const s=ui.sid&&stu(ui.sid);if(!s||!s.ready||ui.itab!=="bag")return;
+      const h=[...document.querySelectorAll("#modal h3")].find(e=>e.textContent==="背包裡的裝備");if(!h)return;
+      const n=nSlot(s),eq=s.equip||{};
+      let body=`<h3>勳章欄</h3>`;
+      if(!n)body+=`<p class="muted">Lv.${MEDAL.LV[0]} 開放第 1 格、Lv.${MEDAL.LV[1]} 開放第 2 格：可以多放一件「飾品」部位的裝備（效果和飾品欄一樣；同一種裝備不能重複、套裝裝備不能放）。</p>`;
+      else{const used=new Set([eq.acc,...MEDAL.KEYS.map(k=>eq[k])].filter(Boolean).map(gidOf));
+        const cells=MEDAL.KEYS.map((k,i)=>{if(i>=n)return `<div class="mdc"><div class="gt empty"><span class="muted">🔒</span></div><span class="muted" style="font-size:12px">Lv.${MEDAL.LV[i]} 開放</span></div>`;
+          const p=eq[k]&&S.pool.find(x=>x.id===eq[k]);
+          return p?`<div class="mdc">${gtile(p,s,{eq:1,cls:"eqd"})}<button class="btn sm alt" data-act="md-uneq" data-k="${k}">卸下</button></div>`:`<div class="mdc"><div class="gt empty"><span class="muted">空</span></div><span class="muted" style="font-size:12px">勳章 ${i+1}</span></div>`}).join("");
+        const free=MEDAL.KEYS.slice(0,n).some(k=>!eq[k]);
+        const cand=S.pool.filter(p=>ok(s,p)&&!used.has(p.gid));
+        body+=`<p class="muted" style="margin:0 0 6px">可以多放「飾品」部位的裝備，效果和飾品欄一樣；同一種裝備不能重複（飾品欄、勳章欄合計），套裝裝備不能放。</p><div class="mdrow">${cells}</div>`+
+          (cand.length?`<div class="mdlist">${cand.map(p=>`<div class="mdi">${gtile(p,s,{n:invCount(s,p.id)})}<button class="btn sm" data-act="md-eq" data-pid="${p.id}" ${free?"":"disabled"}>${free?"放進勳章欄":"勳章欄已滿"}</button></div>`).join("")}</div>`:`<p class="muted">背包裡沒有可以放的飾品（飾品欄已經穿著的那種不能再放）。</p>`)}
+      h.insertAdjacentHTML("beforebegin",body)}catch(e){console.warn("[medal]",e)}}}
+  {const _a=act;act=function(a,d){d=d||{};
+    if(a==="md-eq"){const s=stu(ui.sid),p=S.pool.find(x=>x.id===d.pid);if(!s||!ok(s,p)){render();return}
+      s.equip=s.equip||{};const n=nSlot(s),used=new Set([s.equip.acc,...MEDAL.KEYS.map(k=>s.equip[k])].filter(Boolean).map(gidOf));
+      if(used.has(p.gid)){ui.msg="同一種裝備不能重複放（飾品欄、勳章欄合計）。";render();return}
+      const k=MEDAL.KEYS.slice(0,n).find(k=>!s.equip[k]);if(!k){ui.msg="勳章欄已滿，請先卸下一件。";render();return}
+      s.equip[k]=p.id;ui.msg=`「${p.name}」放進了勳章欄。`;try{save()}catch(e){}render();return}
+    if(a==="md-uneq"){const s=stu(ui.sid);if(s&&s.equip&&MEDAL.KEYS.includes(d.k))delete s.equip[d.k];try{save()}catch(e){}render();return}
+    if(a==="eq"){const s=stu(ui.sid),p=S.pool.find(x=>x.id===d.pid);
+      if(s&&p&&s.equip&&MEDAL.KEYS.some(k=>s.equip[k]&&gidOf(s.equip[k])===p.gid)){ui.msg=`「${p.name}」已經放在勳章欄，要穿到飾品欄請先從勳章欄卸下。`;render();return}}
+    return _a.apply(this,arguments)}}
+  {const _ae=autoEquip;autoEquip=function(s){const r=_ae.apply(this,arguments);mdFix(s);return r}}
+  if(typeof balSetLv==="function"){const _bs=balSetLv;balSetLv=function(s){const r=_bs.apply(this,arguments);mdFix(s);return r}}
+  {const _bs=bStart;bStart=function(st,cap,pos){try{(pos||[]).filter(Boolean).forEach(id=>mdFix(stu(id)))}catch(e){}return _bs.apply(this,arguments)}}
+  window.MEDAL2={MEDAL,nSlot,mdFix};
+})();
 /* ===== 進王關換背景的橫移轉場（V241）：覆蓋層，接在 sprite2.js 之後 =====
    對象：有王關背景（bgBoss）而且沒有 trans 的關卡（目前是第五、六關；第四關有 trans，仍播銀白漩渦）。
    效果：仿小鎮換場景的橫移（同樣的 .6 秒與緩動曲線）：舊背景往左滑出、王關背景從右邊滑入，王關敵人跟著從右邊進場，我方留在原地。
