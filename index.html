@@ -8625,7 +8625,7 @@ const P7={
  aa:{p:"處決本能",pd:"對生命低於 50% 的敵人傷害 +40%；擊倒敵人後自己行動提前 50%。",k:"千刃絕殺",kd:"單體連續 8 刃各 300% 物理傷害，目標倒下時自動換下一個敵人。"},
  ab:{p:"劇毒浸潤",pd:"每次攻擊附帶 1 層毒；毒的每層傷害 +30%。",k:"萬毒歸宗",kd:"全體敵人身上的灼傷、流血、毒各 +6 層，並立刻結算一次。"},
  ba:{p:"瘟疫蔓延",pd:"持續傷害的疊層上限 +5；每次結算時，每種持續傷害有 30% 機率傳 1 層給另一個敵人。",k:"黑死病",kd:"全體敵人各受到「自己身上持續傷害總層數 × 100%」的傷害。"},
- bb:{p:"計謀過人",pd:"每次行動後，隨機一位隊友行動提前 30%、攻擊 +20%（1 回合）；拖延戰術可以對 Boss 施放。",k:"空城計",kd:"全隊行動提前 100%、全體敵人延後 100%（Boss 50%）。"}};
+ bb:{p:"計謀過人",pd:"每次行動後，隨機一位隊友行動提前 30%、攻擊 +20%（1 回合）；施放拖延戰術時，全體敵人行動延後 30%（Boss 15%）。",k:"空城計",kd:"全隊行動提前 100%、全體敵人延後 100%（Boss 50%）。"}};
 const BR7={COST:50,SOON:"即將開放"};
 const p7Code=(cls,br)=>P4K[cls]?P4K[cls]+(br==="B"?"b":"a"):null;
 const p7Box=(code,pre,soon=true)=>{const x=P7[code];if(!x)return"";
@@ -8823,9 +8823,10 @@ window.AFDOT=AFDOT;
    aa 處決本能：對生命低於 50% 的敵人傷害 +40%；這次行動擊倒敵人 → 下次行動提前 50%。
    ab 劇毒浸潤：每次攻擊（傷害型行動）讓被打到的敵人中毒 +1 層；自己造成的毒單層傷害 +30%（以 DOT.K×物攻×1.3 為下限）。
    ba 瘟疫蔓延：自己施加的持續傷害疊層上限 +5；敵人回合開始結算持續傷害時，每種 30% 機率傳 1 層給另一個隨機敵人（隊上有活著的瘟疫乞丐時）。
-   bb 計謀過人：每次行動後，隨機一位存活隊友（不含自己）行動提前 30%、攻擊 +20%（1 回合）。
-     （86 的「拖延戰術可以對 Boss 施放」：V351 起拖延戰術已改成「自己延後、敵人 DoT +1 層」，不會延後敵人，這一條沒有作用，待老師決定要不要換別的效果。） */
-const P7V={WA_P:.5,WA_DR:.25,WB_M:200,PA_LOW:.3,PA_HEAL:.3,PB_X:1/.7,PB_HEAL:.2,GA_P:.5,GB_D:.1,GB_DB:.05,GB_SPD:1.2,HA_PIERCE:.4,HA_HI:.7,HA_M:1.3,HB_X:.4,AA_LOW:.5,AA_M:1.4,AA_ADV:.5,AB_L:1,AB_M:1.3,BA_CAP:5,BA_P:.3,BB_ADV:.3,BB_ATK:.2};
+   bb 計謀過人：每次行動後，隨機一位存活隊友（不含自己）行動提前 30%、攻擊 +20%（1 回合）；
+     施放拖延戰術（k:dotdelay）時，全體敵人行動延後 30%（Boss 15%，照 bossguard 上限）。
+     （V387：86 原本的「拖延戰術可以對 Boss 施放」在 V351 改版後沒有作用，老師 12/5 同意換成這個效果。） */
+const P7V={WA_P:.5,WA_DR:.25,WB_M:200,PA_LOW:.3,PA_HEAL:.3,PB_X:1/.7,PB_HEAL:.2,GA_P:.5,GB_D:.1,GB_DB:.05,GB_SPD:1.2,HA_PIERCE:.4,HA_HI:.7,HA_M:1.3,HB_X:.4,AA_LOW:.5,AA_M:1.4,AA_ADV:.5,AB_L:1,AB_M:1.3,BA_CAP:5,BA_P:.3,BB_ADV:.3,BB_ATK:.2,BB_DLY:.3,BB_DLYB:.15};
 (function(){
   const code=s=>{const b=typeof br7==="function"&&br7(s);return b&&P4K[s.cls]?P4K[s.cls]+b.toLowerCase():null};
   const alive=k=>bAlive("p").filter(u=>u.p7===k);
@@ -8869,6 +8870,10 @@ const P7V={WA_P:.5,WA_DR:.25,WB_M:200,PA_LOW:.3,PA_HEAL:.3,PB_X:1/.7,PB_HEAL:.2,
     return _die.apply(this,arguments)}}
   /* 行動：wb 反擊、pb 吸血、ga 連鎖、gb 延後、hb 多射、aa 擊倒提前、ab 加毒 */
   {const _bx=bExec;bExec=function(a,fx,range,lm,targets,pre){
+    if(a&&fx&&fx.k==="dotdelay"&&a.side==="p"&&a.p7==="bb"){const r=_bx.apply(this,arguments);
+      bAlive("e").forEach(t=>{let d=(t.boss?P7V.BB_DLYB:P7V.BB_DLY)*bSpdAv(t);
+        if(t.boss&&typeof BG!=="undefined"){d=Math.min(d,Math.max(0,BG.CAP*bSpdAv(t)-(t.dlyAcc||0)));t.dlyAcc=(t.dlyAcc||0)+d}
+        if(d>0){t.av+=d;bFx(t,"行動延後","dmg")}});bLog(`「計謀過人」：${a.name} 的拖延戰術讓全體敵人行動延後！`);return r}
     if(!a||!fx||fx.k!=="dmg"||!Array.isArray(targets))return _bx.apply(this,arguments);
     if(a.side==="e"){
       const hp0=new Map(targets.map(t=>[t,t.hp]));const r=_bx.apply(this,arguments);
