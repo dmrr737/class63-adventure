@@ -591,6 +591,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--g-gold);outline:0;box
 <script src="assets/pack/icons18.js"></script>
 <script src="assets/pack/icons19.js"></script>
 <script src="assets/pack/icons20.js"></script>
+<script src="assets/pack/icons21.js"></script>
 <script>
 const IP=p=>(window.ICONPACK&&window.ICONPACK[p])||p;
 "use strict";
@@ -7209,6 +7210,295 @@ if(typeof pBattle==="function"){const _s20pB=pBattle;pBattle=function(){const r=
         if(u.s20p)x+=s20Tag(s20Img("nt_p20"),["弱音",`下一擊傷害 −${Math.round(S20.SOFT*100)}%。`]);
         if(u.s20solo)x+=s20Tag(S20_SVG.SOLO,["獨奏",`鋼琴倒下了，速度 ×${S20.SOLO_SPD}，樂譜換成另一套。`])}}
     return base+x}}
+/* ===== 第二十一關・遊戲人間（game21）（V388）=====
+   設計見 97（老師 12/7：主題「學生玩過的遊戲」、不出測驗；Boss「白醬加濃／紅醬加濃／青醬加濃」＝穿粉紅洋裝的義大利麵頭髮惡搞魔王；美術一律原創，規則 21）。
+   素材在 GitHub 分支 art-s21（commit 22f6510）。放在 stage20.js 之後、jail 之前載入。沿用 stage16.js 的圖集（row／rows）與 s16Tg／s16Normal／s16Attack、
+   stage18.js 的 Boss 生命歸零轉階段（s18Phase2）寫法。小怪機制看敵人 key（規則 8）；最後一波 boss 欄位＝cream21（規則 14）。
+   【流程】7 波：1～5 隨機小怪 → 6 固定 像素史萊姆、搖桿蟲、扭蛋怪、存檔水晶 → 7 Boss：白醬加濃 → 生命歸零「CONTINUE?」→ 紅醬加濃 → 再歸零 → 青醬加濃（每次回滿血）。
+   【小怪】像素史萊姆（第一次低於 50% 吃愛心回 20%）、搖桿蟲（上上下下 4 段、可暈眩）、斷線精靈（延遲：行動延後 25%）、扭蛋怪（金／銀／銅）、
+     讀取中圈圈（讀取一次行動→射擊 230%，打後排）、存檔水晶（讀檔：復活最近倒下的小怪 40% 生命，每隻 2 次）。
+   【Boss】白醬 cream21（坦）：白醬淋頭（全體魔法＋黏稠）→ 麵條甩 → 奶油護盾；紅醬 tomato21：裝填（預告瞄準誰）→ 番茄加農砲 380% → 辣椒連射 12 發；
+     青醬 pesto21：羅勒毒霧（全體魔法＋中毒）／青醬補給／大叉戳；加濃：每次行動濃度 +1，滿 5 下一次改放超濃醬汁加農砲（全體 200%）後歸零；我方每打出一次暴擊，濃度 −1。
+   【掉落】限定傳說「無限接關幣」（飾品，整隊 2%）：生命 +8%；接關：每場 1 次，隊伍有人受到致命傷害時改留 30% 生命。神話裝備照 DROP_ST。 */
+const S21={
+  CREAM_HP:3000,TOMATO_HP:2600,PESTO_HP:3300,
+  SAUCE_M:110,STICKY:.2,STICKY_N:2,NOODLE_M:170,SHIELD:.12,
+  CANNON_M:380,CHILI_N:12,CHILI_M:18,
+  FOG_M:90,PSN:.06,PSN_N:3,HEAL:.04,FORK_M:200,CONC_MAX:5,MEGA_M:200,
+  SLIME_M:110,SLIME_HEAL:.2,SLIME_LOW:.5,
+  JOY_N:4,JOY_M:35,JOY_STUN:.10,WIFI_M:120,WIFI_DLY:.25,
+  GOLD_M:150,SILVER_M:110,SILVER_ATK:.15,SILVER_N:2,BRONZE:.15,
+  LOAD_M:230,SAVE_REV:.4,SAVE_N:2,SAVE_HEAL:.12,
+  COIN_HP:.08,COIN_HEAL:.3,
+  DROP_P:.02,BY:74
+};
+const S21_ID="game21",S21_MOBS=["slime21","joy21","wifi21","gacha21","loading21","save21"],S21_BOSSES=["cream21","tomato21","pesto21"];
+const s21Boss=u=>!!u&&u.side==="e"&&S21_BOSSES.includes(u.key);
+const s21Mob=u=>!!u&&u.side==="e"&&!!(ENEMYDEF[u.key]&&ENEMYDEF[u.key].s21m);
+const S21_ACT=(n,kind,range,mult,o)=>Object.assign({n,kind,range,mult,cost:0,w:1},o||{});
+/* 圖集（實測）：小怪格 344×399（6 列，底部對齊；內容頂端各列最小值 36／83／58／8／45／55），Boss 格 402×493（3 列），特效格 395×445（7 列） */
+const S21_TOP=[36,83,58,8,45,55];
+const S21_MOB=(row,disp)=>{const ty=Math.max(0,S21_TOP[row]/399-.03);return{src:"assets/enemy/game21_mob.png",n:8,w:344,h:399,disp,lift:0,fps:6,row,rows:6,ty,tf:Math.min(.72,1-ty)}};
+const S21_BIMG=(row,disp)=>({src:"assets/enemy/pasta21_boss.png",n:8,w:402,h:493,disp,lift:0,fps:6,row,rows:3,ty:.01,tf:.5});
+Object.assign(ENEMYDEF,{
+  cream21:{s21:1,n:"白醬加濃",role:"戰士",boss:true,col:"#f4ecd8",img:S21_BIMG(0,18),hp:S21.CREAM_HP,mp:0,atk:52,matk:52,def:90,mdef:90,spd:260,mpGain:0,nfx:"a21_cream",
+    acts:[S21_ACT("白醬淋頭","magic","全體敵人",S21.SAUCE_M,{fx:"a21_cream",big:true}),S21_ACT("麵條甩","phys","前排單體",S21.NOODLE_M,{fx:"a21_cream"})]},
+  tomato21:{s21:1,n:"紅醬加濃",role:"獵人",boss:true,col:"#c0301c",img:S21_BIMG(1,18),hp:S21.TOMATO_HP,mp:0,atk:48,matk:48,def:60,mdef:60,spd:380,mpGain:0,nfx:"a21_chili",
+    acts:[S21_ACT("番茄加農砲","phys","任意單體",S21.CANNON_M,{fx:"a21_cannon",big:true}),S21_ACT("辣椒連射","phys","隨機敵人",S21.CHILI_M,{fx:"a21_chili",hits:S21.CHILI_N})]},
+  pesto21:{s21:1,n:"青醬加濃",role:"巫師",boss:true,col:"#3c8a2c",img:S21_BIMG(2,18),hp:S21.PESTO_HP,mp:0,atk:50,matk:50,def:80,mdef:80,spd:300,mpGain:0,nfx:"a21_basil",
+    acts:[S21_ACT("羅勒毒霧","magic","全體敵人",S21.FOG_M,{fx:"a21_basil",big:true}),S21_ACT("大叉戳","phys","任意單體",S21.FORK_M,{fx:"a21_cream"}),S21_ACT("超濃醬汁加農砲","phys","全體敵人",S21.MEGA_M,{fx:"a21_mega",big:true})]},
+  slime21:{s21:1,s21m:1,n:"像素史萊姆",role:"戰士",nfx:"a21_chili",col:"#8ce04a",img:S21_MOB(0,10),hp:340,mp:100,atk:54,matk:0,def:50,mdef:36,spd:310,mpGain:20,
+    acts:[S21_ACT("方塊撞擊","phys","前排單體",S21.SLIME_M,{fx:"a21_cream"})]},
+  joy21:{s21:1,s21m:1,n:"搖桿蟲",role:"刺客",nfx:"a21_chili",col:"#c03030",img:S21_MOB(1,10),hp:195,mp:100,atk:58,matk:0,def:16,mdef:18,spd:420,mpGain:20,
+    acts:[S21_ACT("上上下下","phys","任意單體",S21.JOY_M,{fx:"a21_chili",hits:S21.JOY_N})]},
+  wifi21:{s21:1,s21m:1,n:"斷線精靈",role:"巫師",nfx:"a21_continue",col:"#60a0ff",img:S21_MOB(2,10),hp:210,mp:100,atk:0,matk:56,def:16,mdef:30,spd:330,mpGain:20,
+    acts:[S21_ACT("延遲","magic","任意單體",S21.WIFI_M,{fx:"a21_continue"})]},
+  gacha21:{s21:1,s21m:1,n:"扭蛋怪",role:"乞丐",nfx:"a21_cream",col:"#ff9a30",img:S21_MOB(3,10),hp:225,mp:100,atk:52,matk:52,def:22,mdef:22,spd:340,mpGain:20,
+    acts:[S21_ACT("金蛋","phys","任意單體",S21.GOLD_M,{fx:"a21_cannon"}),S21_ACT("銀蛋","magic","任意單體",S21.SILVER_M,{fx:"a21_cream"}),S21_ACT("銅蛋","phys","自己",0,{})]},
+  loading21:{s21:1,s21m:1,n:"讀取中圈圈",role:"獵人",nfx:"a21_chili",col:"#e0e0e0",img:S21_MOB(4,10),hp:210,mp:100,atk:58,matk:0,def:18,mdef:20,spd:350,mpGain:20,
+    acts:[S21_ACT("十字弓射擊","phys","後排單體",S21.LOAD_M,{fx:"a21_chili"})]},
+  save21:{s21:1,s21m:1,n:"存檔水晶",role:"牧師",nfx:"a21_load",col:"#e8b84a",img:S21_MOB(5,10),hp:235,mp:100,atk:0,matk:48,def:20,mdef:34,spd:320,mpGain:20,
+    acts:[S21_ACT("讀檔","magic","我方單體",100,{fx:"a21_load"})]}
+});
+STAGES.push({
+  id:S21_ID,lv:380,scale:{hp:200,atk:1075,def:6},mscale:{hp:200,atk:375,def:34},name:"第二十一關・遊戲人間",
+  bg:"assets/bg/battle/bg21.jpg",by:S21.BY,
+  waveScale:{hp:.16,atk:.12,def:.06},
+  reward:{gold:1150,goldStep:230,xp:5800,xpStep:1160,bossMult:3},
+  waves:[
+    {t:"fight",pool:["slime21","loading21","joy21","wifi21"],n:[3,3]},
+    {t:"fight",pool:["gacha21","save21","slime21","joy21"],n:[3,3]},
+    {t:"fight",pool:S21_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S21_MOBS.slice(),n:[3,4]},
+    {t:"fight",pool:S21_MOBS.slice(),n:[4,4]},
+    {t:"fight",pool:["slime21","joy21","gacha21","save21"],n:[4,4],fixed:["slime21","joy21","gacha21","save21"],pos:[0,1,2,3]},
+    {t:"boss",boss:"cream21",pool:["cream21"],n:[1,1],fixed:["cream21"],pos:[0]}
+  ]
+});
+if(typeof BADGEIMG!=="undefined")BADGEIMG.add(S21_ID);/* 徽章圖 assets/icons/badge/game21.png（icons21.js） */
+
+/* ---------- 出場：固定陣容（第 6、7 波） ---------- */
+const _s21bSpawn=bSpawn;
+bSpawn=function(){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage),w=g&&g.waves[R.wave];
+  if(!g||g.id!==S21_ID)return _s21bSpawn.apply(this,arguments);
+  R.s14x=null;R.s21dq=[];
+  if(!w||!w.fixed)return _s21bSpawn.apply(this,arguments);
+  R.units=R.units.filter(u=>u.side==="p");
+  w.fixed.forEach((k,i)=>{const u=bUnitE(k,w.pos[i],R.wave,g);R.units.push(u)});
+  R.units.forEach(u=>{u.buf=[];u.stl=false;u.mk=null;u.bn=null;u.cf=0;u.seal=null});
+  bLog(`第 ${R.wave+1} 波：${w.fixed.map(k=>ENEMYDEF[k].n).join("、")} 出現了！`);
+  if(w.t==="boss"){R.s21ph=1;
+    bLog("遊戲機的螢幕閃了一下，一位穿著粉紅荷葉邊洋裝的魔王從像素裡走出來，頭上的義大利麵頭髮還在滴白醬：「我是加濃大魔王！想過關？先問問我的叉子！」");
+    bLog("　→ 這位魔王有三條命：生命歸零會「CONTINUE?」，換一種醬重新上場（生命回滿）。")}
+  if(typeof bApplySeals==="function")bApplySeals()};
+
+/* ---------- 單位建立：無限接關幣 ---------- */
+const s21Tg=(a,rg,fx)=>(typeof s16Tg==="function"?s16Tg(a,rg,fx):bPick(a,rg,fx));
+
+/* ---------- 傷害修正：Boss 轉階段、史萊姆吃愛心、濃度、接關 ---------- */
+const S21_NEXT={cream21:"tomato21",tomato21:"pesto21"};
+function s21Phase(t){
+  const R=bR(),g=STAGES.find(x=>x.id===R.stage),nk=S21_NEXT[t.key];
+  const n=bUnitE(nk,t.pos,R.wave,g);
+  ["key","name","role","col","hp","hpMax","atk","matk","def","mdef","spd"].forEach(k=>{t[k]=n[k]});
+  t.sh=0;t.shN=0;t.bn=null;t.dots=null;t.buf=[];t.mk=null;t.cf=0;t.seal=null;t.stl=false;t.tauntBy=null;
+  t.dlyAcc=0;t.s21rot=0;t.s21n=0;t.s21aim=null;t.s21conc=0;t.s21ld=0;
+  R.s21ph=(R.s21ph||1)+1;
+  R.units.forEach(u=>{if(u.side==="p")u.s21aimed=0});
+  R.s21fx=t.id;
+  bFx(t,"生命回滿","heal");
+  bLog(`🎮 CONTINUE?　${nk==="tomato21"?"白醬":"紅醬"}加濃的生命歸零了……倒數 3、2、1……「繼續！」換成「${t.name}」重新上場，生命回滿！`);
+  if(nk==="tomato21")bLog("　→ 紅醬加濃：先「裝填」瞄準一位學生，下一次行動發射番茄加農砲（380%）！被嘲諷時會改打嘲諷者。");
+  if(nk==="pesto21")bLog("　→ 青醬加濃：每次行動「濃度」+1，滿 5 就放超濃醬汁加農砲（全體 200%）。我方每打出一次暴擊，濃度 −1！")}
+const _s21bDeal=bDeal;
+bDeal=function(src,t,d,crit,tag){
+  if(t&&!t.dead&&t.side==="e"&&d>0&&S21_NEXT[t.key]){
+    const ab=Math.min(t.sh,d);
+    if(t.hp-(d-ab)<=0){t.sh-=ab;t.hp=0;bFx(t,(crit?"暴擊 ":"")+"-"+d,crit?"crit":"dmg");s21Phase(t);return d}}
+  /* 接關幣：隊伍有人受到致命傷害時改留 30% 生命（每場 1 次） */
+  if(t&&!t.dead&&t.side==="p"&&d>0){const R=bR();
+    if(R&&!R.s21coinU&&R.units.some(u=>u.side==="p"&&u.coin21&&!u.dead)&&d-Math.min(t.sh,d)>=t.hp){
+      R.s21coinU=1;t.sh=0;t.hp=Math.max(1,Math.round(bMax(t)*S21.COIN_HEAL));
+      bFx(t,"CONTINUE!","heal");bLog(`🪙 無限接關幣叮噹作響：「CONTINUE!」${t.name} 沒有倒下，留下 ${t.hp} 點生命！（每場戰鬥 1 次）`);return d}}
+  const r=_s21bDeal.apply(this,arguments);
+  try{
+    if(t&&!t.dead&&t.key==="slime21"&&t.side==="e"&&!t.s21ate&&t.hp<t.hpMax*S21.SLIME_LOW){t.s21ate=1;const v=Math.round(t.hpMax*S21.SLIME_HEAL);t.hp=Math.min(t.hpMax,t.hp+v);
+      bFx(t,"吃到愛心 +"+v,"heal");bLog(`${t.name} 吃到一顆愛心，回復了 ${v} 生命！（每隻只有一次）`)}
+    if(t&&!t.dead&&t.key==="pesto21"&&t.side==="e"&&crit&&src&&src.side==="p"&&d>0&&t.s21conc>0){t.s21conc--;bFx(t,"濃度 −1","sh");bLog(`暴擊！${t.name} 的醬汁被打散一些，濃度降到 ${t.s21conc}。`)}
+  }catch(e){console.warn("[s21]",e)}
+  return r};
+const _s21bDie=bDie;
+bDie=function(t){
+  const r=_s21bDie.apply(this,arguments);
+  try{if(t&&t.side==="e"&&s21Mob(t)){const R=bR();(R.s21dq=R.s21dq||[]).push(t.id)}}catch(e){}
+  return r};
+
+/* ---------- 黏稠（速度 −20%）、無限接關幣、狀態倒數 ---------- */
+function s21Unstick(u){if(u.s21spd0!=null){u.spd=u.s21spd0;u.s21spd0=null}u.s21sticky=0}
+const _s21bEnd=bEnd;
+bEnd=function(a){
+  const r=_s21bEnd.apply(this,arguments);
+  try{if(a&&a.side==="p"&&a.s21sticky>0){a.s21sticky--;if(a.s21sticky<=0)s21Unstick(a)}}catch(e){}
+  return r};
+if(typeof bUnitP==="function"&&typeof GEARDEF!=="undefined"){
+  GEARDEF.coin21={n:"無限接關幣",slot:"acc",rar:"SSR",ic:"gem",dropOnly:true,fx:{coin21:1}};
+  const _s21fxTxt=fxTxt;
+  fxTxt=function(fx){if(!fx.coin21)return _s21fxTxt(fx);
+    const o=Object.assign({},fx);delete o.coin21;let b=_s21fxTxt(o);if(b==="無效果")b="";
+    return [b,`生命 +${Math.round(S21.COIN_HP*100)}%（戰鬥中）`,`接關：每場戰鬥 1 次，隊伍中有人受到致命傷害時，改成留下 ${Math.round(S21.COIN_HEAL*100)}% 生命`].filter(Boolean).join("、")};
+  const _s21bUnitP=bUnitP;
+  bUnitP=function(s,pos){const u=_s21bUnitP.apply(this,arguments),eb=equipBonus(s);
+    if(eb.coin21>0){u.hp=Math.round(u.hp*(1+S21.COIN_HP));u.hpMax=Math.round(u.hpMax*(1+S21.COIN_HP));u.coin21=1}return u}}
+
+/* ---------- 掉落：無限接關幣 ---------- */
+const _s21bCheck=bCheck;
+bCheck=function(){
+  const R=bR(),r=_s21bCheck.apply(this,arguments);
+  if(R&&R.phase==="won"&&R.stage===S21_ID&&!R.s21dropped){R.s21dropped=true;
+    const A=bAlive("p");
+    if(A.length&&Math.random()<S21.DROP_P){const u=A[Math.floor(Math.random()*A.length)],s=stu(u.sid);
+      if(s){invAdd(s,"g_coin21",1);S.dex=S.dex||{};S.dex["g_coin21"]=1;save();bLog(`✨ ${u.name} 在遊戲機的投幣口裡找到了傳說裝備「無限接關幣」！`)}}}
+  return r};
+
+/* ---------- 回合開始：我方中毒（青醬）結算，借用灼傷流程 ---------- */
+const _s21bPA=bPickActor;
+bPickActor=function(){
+  const a=_s21bPA.apply(this,arguments);
+  try{if(a&&a.side==="p"&&!a.dead&&a.s21psn){
+    const v=Math.max(1,Math.round(bMax(a)*S21.PSN));a.s21psn.n--;if(a.s21psn.n<=0)a.s21psn=null;
+    if(a.bn){bLog(`${a.name} 受到中毒，損失 ${v} 點生命。`);bDeal(null,a,v,false)}
+    else{a.bn={v,n:1};if(window.DOTS&&DOTS.DOT)DOTS.DOT.PEND={name:a.name,v,lb:"中毒"}}}}catch(e){console.warn("[s21psn]",e)}
+  return a};
+
+/* ---------- 敵人行動 ---------- */
+const _s21bEnemyAct=bEnemyAct;
+bEnemyAct=function(a){const d=a&&a.side==="e"&&ENEMYDEF[a.key];if(d&&d.s21)return s21Act(a);return _s21bEnemyAct.apply(this,arguments)};
+function s21Act(a){
+  const R=bR();R.fx=[];a.n=(a.n||0)+1;
+  if(s21Boss(a))return a.key==="cream21"?s21Cream(a):a.key==="tomato21"?s21Tomato(a):s21Pesto(a);
+  const d=ENEMYDEF[a.key];
+  switch(a.key){
+    case"slime21":return s16Attack(a,d.acts[0]);
+    case"joy21":{const act=d.acts[0],fx={k:"dmg",src:"atk",m:act.mult,hits:S21.JOY_N},tg=s21Tg(a,act.range,fx);if(!tg.length){bEnd(a);return}
+      bExec(a,fx,act.range,1,tg);bAnim(a,act.n,fx,act.range,tg,act.fx,null);
+      const t=tg[0];if(t&&!t.dead&&Math.random()<1-Math.pow(1-S21.JOY_STUN,S21.JOY_N)){t.av+=bSpdAv(t);bFx(t,"暈眩","dmg");bLog(`${t.name} 被搖桿蟲連按暈了，行動延後一整輪！`)}
+      R.res=bSummary(a,act.n,tg);bEnd(a);return}
+    case"wifi21":return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;t.av+=bSpdAv(t)*S21.WIFI_DLY;bFx(t,"延遲","dmg");bLog(`${t.name} 的畫面卡住了：行動延後 ${Math.round(S21.WIFI_DLY*100)}%。`)}));
+    case"gacha21":{
+      const r=Math.random(),k=r<1/3?0:r<2/3?1:2;
+      if(k===2){const v=Math.min(bMax(a)-a.hp,Math.round(bMax(a)*S21.BRONZE));a.hp+=v;bFx(a,"+"+v,"heal");
+        bAnim(a,"銅蛋",{k:"heal"},"自己",[a],d.acts[2].fx,null);R.res=[`${a.name} 扭出一顆銅蛋，回復 ${v} 生命。`];bLog(R.res[0]);bEnd(a);return}
+      if(k===0)return s16Attack(a,d.acts[0]);
+      return s16Attack(a,d.acts[1],null,tg=>tg.forEach(t=>{if(t.dead)return;t.buf.push({t:"atk",v:-S21.SILVER_ATK,n:S21.SILVER_N});bFx(t,"攻擊 −"+Math.round(S21.SILVER_ATK*100)+"%","dmg");bLog(`${t.name} 被銀蛋的亮光晃到：攻擊力 −${Math.round(S21.SILVER_ATK*100)}%（${S21.SILVER_N} 次行動）。`)}))}
+    case"loading21":{
+      if(!a.s21ld){a.s21ld=1;bFx(a,"讀取中…","sh");bAnim(a,"讀取中…",{k:"buff"},"自己",[a],null,null);R.res=[`${a.name} 頭上的圈圈轉啊轉：讀取中……（這次行動不攻擊）`];bLog(R.res[0]);bEnd(a);return}
+      a.s21ld=0;return s16Attack(a,d.acts[0])}
+    case"save21":return s21Save(a)}
+  return s16Normal(a)}
+function s21Save(a){
+  const R=bR(),M=bAlive("e").filter(s21Mob);let dead=null;
+  while(R.s21dq&&R.s21dq.length&&!dead){const u=bUnit(R.s21dq.pop());if(u&&u.dead&&s21Mob(u))dead=u}
+  if(dead&&(a.s21rv||0)<S21.SAVE_N){a.s21rv=(a.s21rv||0)+1;
+    dead.dead=false;dead.hp=Math.max(1,Math.round(dead.hpMax*S21.SAVE_REV));dead.sh=0;dead.buf=[];dead.bn=null;dead.dots=null;dead.s21ate=1;dead.s21ld=0;dead.av=bSpdAv(dead);
+    bFx(dead,"讀檔 +"+dead.hp,"heal");bAnim(a,"讀檔",{k:"heal"},"我方單體",[dead],"a21_load",null);
+    R.res=[`${a.name} 使用「讀檔」，${dead.name} 以 ${Math.round(S21.SAVE_REV*100)}% 生命復活了！（剩 ${S21.SAVE_N-a.s21rv} 次）`];bLog(R.res[0]);bEnd(a);return}
+  if(dead)R.s21dq.push(dead.id);
+  const low=M.filter(u=>u.hp<bMax(u)).sort((x,y)=>x.hp/bMax(x)-y.hp/bMax(y))[0];
+  if(low){const v=Math.min(bMax(low)-low.hp,Math.round(bMax(low)*S21.SAVE_HEAL));low.hp+=v;bFx(low,"+"+v,"heal");
+    bAnim(a,"存檔",{k:"heal"},"我方單體",[low],"a21_load",null);R.res=[`${a.name} 替 ${low.name} 存檔，回復 ${v} 生命。`];bLog(R.res[0]);bEnd(a);return}
+  bFx(a,"存檔中…","sh");bAnim(a,"存檔",{k:"buff"},"自己",[a],"a21_load",null);R.res=[`${a.name} 正在存檔……（沒有事做）`];bLog(R.res[0]);bEnd(a)}
+
+/* ---------- Boss 行動 ---------- */
+function s21Cream(a){
+  const R=bR(),d=ENEMYDEF.cream21;let k=(a.s21rot||0)%3;a.s21rot=(a.s21rot||0)+1;
+  if(k===2&&a.sh>0)k=1;
+  if(k===2){const v=Math.round(a.hpMax*S21.SHIELD);a.sh+=v;a.shN=99;bFx(a,"護盾 "+v,"sh");
+    bAnim(a,"奶油護盾",{k:"shield"},"自己",[a],"a21_cream",null);R.res=[`${a.name} 蓋上奶油護盾，獲得 ${v} 點護盾（打穿前不會受到生命傷害）。`];bLog(R.res[0]);bEnd(a);return}
+  if(k===0)return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;
+    if(t.s21spd0==null)t.s21spd0=t.spd;t.spd=Math.round(t.s21spd0*(1-S21.STICKY));t.s21sticky=S21.STICKY_N;bFx(t,"黏稠","dmg");
+    bLog(`${t.name} 被白醬黏住了：速度 −${Math.round(S21.STICKY*100)}%（${S21.STICKY_N} 次行動）。`)}));
+  return s16Attack(a,d.acts[1])}
+function s21Tomato(a){
+  const R=bR(),d=ENEMYDEF.tomato21,k=(a.s21rot||0)%3;a.s21rot=(a.s21rot||0)+1;
+  if(k===0){const L=bPick(a,"任意單體");if(L.length){const t=L[Math.floor(Math.random()*L.length)];
+      R.units.forEach(u=>{if(u.side==="p")u.s21aimed=0});a.s21aim=t.id;t.s21aimed=1;bFx(a,"裝填","sh");bFx(t,"被瞄準！","dmg");
+      bAnim(a,"裝填",{k:"buff"},"自己",[a],"a21_cannon",null);R.res=[`${a.name} 把番茄塞進加農砲：裝填中……砲口對準了 ${t.name}！`];bLog(R.res[0]);bEnd(a);return}}
+  if(k===1||(k===0)){
+    const A=bAlive("p"),taun=A.filter(u=>u.buf.some(x=>x.t==="taunt")),aimed=a.s21aim&&bUnit(a.s21aim);
+    let t=null;
+    if(taun.length)t=taun[Math.floor(Math.random()*taun.length)];
+    else if(aimed&&!aimed.dead&&!aimed.stl)t=aimed;
+    else{const L=bPick(a,"任意單體");t=L[Math.floor(Math.random()*L.length)]}
+    R.units.forEach(u=>{if(u.side==="p")u.s21aimed=0});a.s21aim=null;
+    if(!t){bEnd(a);return}
+    const fx={k:"dmg",src:"atk",m:S21.CANNON_M},act=d.acts[0];
+    bExec(a,fx,act.range,1,[t]);bAnim(a,act.n,fx,act.range,[t],act.fx,{big:true});R.res=bSummary(a,act.n,[t]);bEnd(a);return}
+  const act=d.acts[1],fx={k:"dmg",src:"atk",m:S21.CHILI_M,hits:S21.CHILI_N,rnd:true},tg=bPick(a,act.range);
+  if(!tg.length){bEnd(a);return}
+  bExec(a,fx,act.range,1,tg,null);bAnim(a,act.n,fx,act.range,tg,act.fx,{big:true});R.res=bSummary(a,act.n,tg);bEnd(a)}
+function s21Pesto(a){
+  const R=bR(),d=ENEMYDEF.pesto21;
+  if((a.s21conc||0)>=S21.CONC_MAX){a.s21conc=0;const act=d.acts[2];bFx(a,"超濃醬汁！","dmg");bLog("🍝 濃度爆表！青醬加濃把加農砲扛上肩：超濃醬汁加農砲！");return s16Attack(a,act)}
+  let k=(a.s21rot||0)%3;a.s21rot=(a.s21rot||0)+1;
+  if(k===2&&a.hp>=a.hpMax)k=1;
+  a.s21conc=Math.min(S21.CONC_MAX,(a.s21conc||0)+1);bFx(a,"濃度 "+a.s21conc,"sh");
+  if(k===2){const v=Math.min(a.hpMax-a.hp,Math.round(a.hpMax*S21.HEAL));a.hp+=v;bFx(a,"+"+v,"heal");
+    bAnim(a,"青醬補給",{k:"heal"},"自己",[a],"a21_basil",null);R.res=[`${a.name} 舔了一口青醬補給，回復 ${v} 生命。（濃度 ${a.s21conc}）`];bLog(R.res[0]);bEnd(a);return}
+  if(k===0)return s16Attack(a,d.acts[0],null,tg=>tg.forEach(t=>{if(t.dead)return;t.s21psn={n:S21.PSN_N};bFx(t,"中毒","dmg");
+    bLog(`${t.name} 吸進羅勒毒霧：中毒（每次行動損失 ${Math.round(S21.PSN*100)}% 最大生命，${S21.PSN_N} 次行動）。`)}));
+  return s16Attack(a,d.acts[1])}
+
+/* ---------- 塔：換層／Boss 層結束時清掉這一關的狀態（黏稠會改速度，必須還原） ---------- */
+if(typeof twCleanse==="function"){const _c=twCleanse;twCleanse=function(u){if(u&&u.s21spd0!=null)s21Unstick(u);if(u){u.s21psn=null;u.s21aimed=0}return _c.apply(this,arguments)}}
+if(typeof twBossClear==="function"){const _b=twBossClear;twBossClear=function(R){try{R.units.forEach(u=>{if(u.side==="p"&&u.s21spd0!=null)s21Unstick(u)})}catch(e){}return _b.apply(this,arguments)}}
+
+/* ===== 畫面：特效圖集、濃度與瞄準標示、狀態圖示 ===== */
+const S21_FX=["a21_cream","a21_cannon","a21_chili","a21_basil","a21_mega","a21_continue","a21_load"];
+if(typeof document!=="undefined"&&document.head){
+  const sz={a21_cream:[13,-6],a21_cannon:[14,-6],a21_chili:[12,-6],a21_basil:[14,-6],a21_mega:[17,-6],a21_continue:[12,-6],a21_load:[11,-6]},N=S21_FX.length;
+  let c=S21_FX.map((k,i)=>{const y=(i/(N-1)*100).toFixed(3);return `@keyframes a21r${i}{from{background-position:0 ${y}%;opacity:1}90%{opacity:1}to{background-position:100% ${y}%;opacity:0}}.asfx.${k}{background-image:url(assets/fx/game21_fx.png);background-size:800% ${N}00%;animation-name:a21r${i};image-rendering:pixelated;mix-blend-mode:normal;opacity:0;animation-fill-mode:forwards;top:calc(var(--by,58%) + var(--u)*${sz[k][1]});translate:-50% -50%;width:calc(var(--u)*${sz[k][0]});height:auto;aspect-ratio:395/445}`}).join("");
+  c+=`.s21cc{position:absolute;left:50%;bottom:100%;translate:-50% -4px;display:flex;align-items:center;gap:3px;padding:3px 6px;border:1px solid #6cd060;border-radius:6px;background:linear-gradient(180deg,rgba(14,30,18,.92),rgba(6,16,8,.92));box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:auto;white-space:nowrap}`
+    +`.s21cc b{font-size:10px;color:#cdeeb0;margin-right:2px;font-weight:normal}.s21cc i{display:block;width:11px;height:11px;border:1px solid #2a5a20;background:#16301a;transform:rotate(45deg)}.s21cc i.on{background:#6cd060;box-shadow:0 0 5px #9dff80}.s21cc.full i.on{background:#ff5a3a;box-shadow:0 0 6px #ff9a70;animation:s21blink .5s steps(2) infinite}`
+    +`@keyframes s21blink{50%{opacity:.35}}`
+    +`.s21xh{position:absolute;left:50%;bottom:100%;translate:-50% -2px;pointer-events:none;animation:s21blink .6s steps(2) infinite}.s21xh img{width:34px;height:34px;filter:drop-shadow(0 0 4px #ff3030)}`
+    +`.asfx.a21_continue.a21big{width:calc(var(--u)*24);top:calc(var(--by,58%) - var(--u)*8)}.s21ct{position:absolute;left:50%;top:calc(var(--by,58%) - var(--u)*8);translate:-50% -50%;font:bold calc(var(--u)*2.6)/1 "Courier New",monospace;letter-spacing:.12em;color:#fff;text-shadow:0 0 8px #f0f,2px 2px 0 #000,-2px -2px 0 #0ff;white-space:nowrap;opacity:0;animation:s21ct 1s steps(12,jump-none) both;z-index:9;pointer-events:none}@keyframes s21ct{0%,100%{opacity:0}12%,88%{opacity:1}30%{opacity:.35}45%{opacity:1}60%{opacity:.35}}.s15tag img.s21t{width:18px;height:18px;flex:none}.bu.s21aim .bname{background:linear-gradient(180deg,#7a1020,#3a0810)!important;border-color:#ff7070!important}`;
+  const st=document.createElement("style");st.textContent=c;document.head.appendChild(st)}
+const s21Img=k=>`<img class="s21t" src="${IP(`assets/icons/status/${k}.png`)}" alt="">`;
+const s21Tag=(svg,t,txt)=>(typeof s15Tag==="function")?s15Tag(svg,t,txt):`<i class="s15tag" title="${esc(t[0])}">${svg}${txt?`<span>${esc(txt)}</span>`:""}</i>`;
+const S21_SVG={
+  PSN:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#12301a" stroke="#6cd060" stroke-width="1.4"/><path d="M12 5c3 3 5 5.6 5 8.2A5 5 0 0 1 7 13.2C7 10.6 9 8 12 5z" fill="#6cd060"/><path d="M10 14.5l4-3" stroke="#12301a" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  LOAD:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#222830" stroke="#d0d8e0" stroke-width="1.4"/><path d="M12 5.5a6.5 6.5 0 1 1-6.5 6.5" fill="none" stroke="#d0d8e0" stroke-width="2.2" stroke-linecap="round"/></svg>'};
+if(typeof bUnitHtml==="function"){const _s21uh=bUnitHtml;bUnitHtml=function(u,R){let h=_s21uh.apply(this,arguments);
+  try{const RR=R||bR();if(!RR)return h;
+    if(u.side==="p"&&u.s21aimed&&!u.dead){h=h.replace('class="bu ','class="bu s21aim ');
+      h=h.replace(/^(<button[^>]*>)/,`$1<span class="s21xh"><img src="${IP("assets/icons/status/st_aim21.png")}" alt=""></span>`)}
+    if(u.key==="pesto21"&&u.side==="e"&&!u.dead){const c=u.s21conc||0,tip=esc(`<div class='mt'><div class='mtop'><b>濃度 ${c}／${S21.CONC_MAX}</b></div><div>每次行動 +1；滿 ${S21.CONC_MAX} 後下一次行動放「超濃醬汁加農砲」（全體物理 ${S21.MEGA_M}%）。我方每打出一次暴擊，濃度 −1。</div></div>`);
+      h=h.replace(/^(<button[^>]*>)/,`$1<span class="s21cc${c>=S21.CONC_MAX?" full":""}" data-tip="${tip}"><b>濃度</b>${Array.from({length:S21.CONC_MAX},(_,i)=>`<i class="${i<c?"on":""}"></i>`).join("")}</span>`)}}catch(e){}
+  return h}}
+{const _s21bTags=bTags;
+  bTags=function(u){
+    const base=_s21bTags.apply(this,arguments);if(!u||u.dead)return base;
+    let x="";
+    if(u.side==="p"){
+      if(u.s21sticky>0)x+=s21Tag(s21Img("st_sticky21"),["黏稠",`速度 −${Math.round(S21.STICKY*100)}%，剩 ${u.s21sticky} 次行動。`],String(u.s21sticky));
+      if(u.s21psn)x+=s21Tag(S21_SVG.PSN,["中毒",`每次行動開始損失 ${Math.round(S21.PSN*100)}% 最大生命，剩 ${u.s21psn.n} 次。`],String(u.s21psn.n));
+      if(u.s21aimed)x+=s21Tag(s21Img("st_aim21"),["被瞄準","紅醬加濃正瞄準你，下一次行動會發射番茄加農砲（380%）！被嘲諷時會改打嘲諷者。"]);
+      if(u.coin21&&!(bR()&&bR().s21coinU))x+=s21Tag(s21Img("st_conc21"),["接關（無限接關幣）","這場戰鬥第一次有人受到致命傷害時，改成留下 30% 生命。"])}
+    if(u.side==="e"){
+      if(u.key==="cream21"&&u.sh>0)x+=s21Tag(s21Img("st_shield21"),["奶油護盾","打穿護盾前不會受到生命傷害。"],"");
+      if(u.key==="pesto21"&&u.s21conc>0)x+=s21Tag(s21Img("st_conc21"),["濃度",`${u.s21conc}／${S21.CONC_MAX}：滿了就放超濃醬汁加農砲；我方每暴擊一次 −1。`],String(u.s21conc));
+      if(u.key==="loading21"&&u.s21ld)x+=s21Tag(S21_SVG.LOAD,["讀取中…","這次行動不攻擊；下一次行動射擊（230%，優先打後排）。"])}
+    return base+x}}
+/* Boss 轉階段的「CONTINUE?」特效：掛在打出致命一擊的那次動畫上 */
+{const _s21bAnim=bAnim;
+  bAnim=function(){_s21bAnim.apply(this,arguments);const R=bR();if(R&&R.s21fx&&R.anim){R.anim.s21c=R.s21fx;R.s21fx=null}};
+  const _s21bAnimEls=bAnimEls;
+  bAnimEls=function(R,layer){
+    let h=_s21bAnimEls.apply(this,arguments);const A=R.anim;if(!A||layer==="back"||!A.s21c)return h;
+    const el=(performance.now()-A.t0)/1000,k=A.k,u=bUnit(A.s21c);if(!u||el>Math.max(3,k*3.2))return h;
+    const dl=`animation-delay:${(A.imp+.2*k-el).toFixed(3)}s;animation-duration:${(1.4*k).toFixed(2)}s`,e=`<i class="bfe asfx a21_continue a21big" style="left:${BX(u.side,u.pos)}%;${dl}"></i><b class="bfe s21ct" style="left:${BX(u.side,u.pos)}%;${dl}">CONTINUE?</b>`;
+    return h?h.replace(/<\/div>$/,e+"</div>"):`<div class="bfel">${e}</div>`}}
 /* ---------- jail ---------- */
 const ORE={N:1,R:3,SR:5,SSR:20},FORGE={R:[5,20],SR:[20,100],SSR:[100,500]};
 const oreOf=s=>s.ore||0;
@@ -7561,7 +7851,7 @@ document.addEventListener("keydown",e=>{
    放在 core_act.js 的 load();render(); 之前（migrate 會把新技能補進 S.pool／skillSeed）。
    新機制：易傷（buf t:vuln）、防禦下降（buf t:defdn）、攻擊下降（buf t:atkdn）、冥想、Boss 偷竊（每場每位乞丐只擲一次）。
    包裝：bExec／bHit／bDeal／bEnd／bTags。偷竊在無盡之塔不生效。 */
-const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18",art19:"palette_gold19",music20:"fork20"}};
+const S2={STEAL_P:.005,STEAL:{moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",seaguard13:"bb_costume",lunch14:"iron_stomach",chess15:"no_return",math16:"abacus16",abc17:"vowel17",lab18:"goggles18",art19:"palette_gold19",music20:"fork20",game21:"coin21"}};
 (function(){
   const RC={"普通":"N","稀有":"R","史詩":"SR","傳說":"SSR"},SPT=["增益","減益","控制","特殊"];
   /* [key,名稱,職業,稀有度,類型,耗魔,範圍,效果列,戰鬥效果 SKFX] 效果列：{t,pct?}；有 pct 的升級時加原值 20% */
@@ -8746,8 +9036,9 @@ TW.OLD=Object.assign(TW.OLD,{
  abc17:{lv:300,scale:{hp:50,atk:500,def:5},mscale:{hp:80,atk:145,def:24}},
  lab18:{lv:320,scale:{hp:38,atk:320,def:5},mscale:{hp:85,atk:125,def:26}},
  art19:{lv:340,scale:{hp:130,atk:770,def:6},mscale:{hp:170,atk:320,def:30}},
- music20:{lv:360,scale:{hp:130,atk:770,def:6},mscale:{hp:185,atk:345,def:32}}});
-const TW2={IDS:["seaguard13","lunch14","chess15","math16","abc17","lab18","art19","music20"],KEEP:new Set(["s13dp","s13cos"])};
+ music20:{lv:360,scale:{hp:130,atk:770,def:6},mscale:{hp:185,atk:345,def:32}},
+ game21:{lv:380,scale:{hp:200,atk:1075,def:6},mscale:{hp:200,atk:375,def:34}}});
+const TW2={IDS:["seaguard13","lunch14","chess15","math16","abc17","lab18","art19","music20","game21"],KEEP:new Set(["s13dp","s13cos"])};
 TW2.IDS.forEach(id=>{if(!TW.HOMES.includes(id)&&STAGES.some(x=>x.id===id))TW.HOMES.push(id)});
 function twBW(g){for(let i=g.waves.length-1;i>=0;i--)if(g.waves[i].t==="boss")return i;return g.waves.length-1}
 {const _g=twGen;twGen=function(F){const r=_g.apply(this,arguments);
@@ -8758,18 +9049,18 @@ twBossSpawn=function(R,F,sp){
   R.tw.bw=R.wave;R.tw.sp=1;R.stage=sp.home;R.wave=twBW(hs);
   twBossClear(R);
   R.s8dropped=R.s9dropped=R.s10dropped=R.s11dropped=R.mythDropped=true;
-  for(let n=13;n<=20;n++)R["s"+n+"dropped"]=true;
+  for(let n=13;n<=21;n++)R["s"+n+"dropped"]=true;
   if(R.tw.bw>0)twMp(R);
   _twSpawn();
   R.units.forEach(u=>{u.stl=false;u.mk=null;u.seal=null;if(u.side==="e"){u.cf=0}});
   bLog(`第 ${F} 層：Boss 層（建議 Lv.${sp.lv}）`)};
 {const _c=twBossClear;twBossClear=function(R){_c.apply(this,arguments);
-  Object.keys(R).forEach(k=>{if(/^s(1[3-9]|20)/.test(k))delete R[k]});
-  R.units.filter(u=>u.side==="p").forEach(u=>Object.keys(u).forEach(k=>{if(/^s(1[3-9]|20)[a-z]/.test(k)&&!TW2.KEEP.has(k))delete u[k]}))}}
+  Object.keys(R).forEach(k=>{if(/^s(1[3-9]|2[01])/.test(k))delete R[k]});
+  R.units.filter(u=>u.side==="p").forEach(u=>Object.keys(u).forEach(k=>{if(/^s(1[3-9]|2[01])[a-z]/.test(k)&&!TW2.KEEP.has(k))delete u[k]}))}}
 {const _cl=twCleanse;twCleanse=function(u){_cl.apply(this,arguments);
   ["s13dn","s14slow","s17slow","s18slow","s18cor","s19dye","s20ear","s20flat"].forEach(k=>{if(u[k])u[k]=0})}}
 TW.DROPS=Object.assign(TW.DROPS,{seaguard13:["g_bb_costume","BB玩偶服","BB"],lunch14:["g_iron_stomach","鐵胃勳章","三色軍團長"],chess15:["g_no_return","無回起手","黑軍主將與紅軍主帥"],
- math16:["g_abacus16","滿分算盤","數學考卷本"],abc17:["g_vowel17","母音項鍊","狒狒"],lab18:["g_goggles18","實驗護目鏡","骨骼標本"],art19:["g_palette_gold19","金色調色盤","菊花"],music20:["g_fork20","安可音叉","指揮家"]});
+ math16:["g_abacus16","滿分算盤","數學考卷本"],abc17:["g_vowel17","母音項鍊","狒狒"],lab18:["g_goggles18","實驗護目鏡","骨骼標本"],art19:["g_palette_gold19","金色調色盤","菊花"],music20:["g_fork20","安可音叉","指揮家"],game21:["g_coin21","無限接關幣","加濃大魔王"]});
 {const _d=twDrops;twDrops=function(R,hid){_d.apply(this,arguments);
   if(!TW2.IDS.includes(hid)||twFloor(R)<=TW.DROP_FROM||typeof MYTH==="undefined"||!MYTH.roll)return;
   const L=R.units.filter(u=>u.side==="p"&&!u.dead);if(!L.length)return;const F=twFloor(R);
@@ -9149,7 +9440,7 @@ const bslDur=()=>BSL_MS*(bAnK()||1);
    不顯示機率。滑鼠移上去（觸控裝置點一下）顯示跟背包一樣的裝備數值與效果提示框（gtile 的 data-tip）。
    做法：包 modal，標題是「探險洞窟」且內容有 stagecard 時，依關卡名稱找到該卡片的 <div class="stgo"> 前面插入預覽。
    新增限定掉落的關卡時，在下面 DROPVIEW 加一行（關卡 id：裝備 gid 或 gid 陣列）。 */
-const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"],art19:["palette_gold19","@myth"],music20:["fork20","@myth"]};
+const DROPVIEW={moon8:"veda_eye",ghost9:"ocean_heart",ierap10:"ruoyi_shard",thought11:"dream_caul",tomb12:"@myth",seaguard13:["bb_costume","@myth"],lunch14:["iron_stomach","@myth"],chess15:["no_return","@myth"],math16:["abacus16","@myth"],abc17:["vowel17","@myth"],lab18:["goggles18","@myth"],art19:["palette_gold19","@myth"],music20:["fork20","@myth"],game21:["coin21","@myth"]};
 /* V273：第十二關（tomb12）的神話裝備不顯示圖示：彩虹框＋淺灰黑液態玻璃神祕格（DROPVIEW 值 "@myth"） */
 (function(){const s=document.createElement("style");s.textContent=`.dropprev .gt.mq{position:relative;border:0;padding:2px;cursor:help;background:linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e);background-size:200% 100%;animation:mqrb 6s linear infinite,mqgl 3.2s ease-in-out infinite}.dropprev .mq i{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:9px;font-style:normal;font-size:20px;font-weight:700;color:rgba(255,255,255,.26);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 5px rgba(0,0,0,.55),inset 0 0 8px rgba(255,255,255,.08);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 0 6px rgba(255,255,255,.25)}.dropprev .mq i::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@keyframes mqrb{0%{background-position:0 0}100%{background-position:100% 0}}@keyframes mqgl{0%,100%{box-shadow:0 0 6px rgba(160,123,255,.35)}50%{box-shadow:0 0 12px rgba(79,195,255,.6)}}@keyframes mqsh{0%{left:-60%}55%,100%{left:130%}}@media (prefers-reduced-motion:reduce){.dropprev .mq,.dropprev .mq i::after{animation:none}}`;document.head.appendChild(s)})();
 (function(){const s=document.createElement("style");const RB="linear-gradient(100deg,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e,#ffb454,#f6f06a,#5be3a0,#4fc3ff,#a07bff,#ff5f9e)";s.textContent=`.stagecard .stcnt{display:inline-block;box-sizing:border-box;min-width:66px;text-align:center}.dropprev .gt.mq{width:50px;height:50px;border-radius:11px;box-shadow:0 0 8px rgba(255,190,120,.5)}.dropprev .mq .mqo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:9px;background:linear-gradient(160deg,#2b2540,#171326)}.dropprev .mq .mqf{display:block;width:40px;height:40px;padding:2px;border-radius:8px;background:${RB};background-size:200% 100%;animation:mqrb 6s linear infinite}.dropprev .mq .mqf u{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:6px;text-decoration:none;font-size:18px;font-weight:700;color:rgba(255,255,255,.28);background:radial-gradient(120% 80% at 28% 8%,rgba(255,255,255,.34),rgba(255,255,255,0) 58%),radial-gradient(90% 70% at 85% 105%,rgba(190,200,220,.22),rgba(190,200,220,0) 60%),linear-gradient(160deg,#5a5c66,#2f3037 55%,#1d1e23);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 4px rgba(0,0,0,.55)}.dropprev .mq .mqf u::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-60%;width:40%;transform:rotate(18deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.38),rgba(255,255,255,0));animation:mqsh 3.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.dropprev .mq .mqf,.dropprev .mq .mqf u::after{animation:none}}`;document.head.appendChild(s)})();
@@ -9182,7 +9473,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
    注意：本檔在 load() 之後才執行，所以自己負責把新裝備補進 S.pool（mythSync，邏輯同 load() 內的 gearSeed 補種）。 */
 (function(){
   if(typeof GEARDEF==="undefined"||typeof GEARSET==="undefined"||typeof S==="undefined")return;
-  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18","art19","music20"],LV=200;
+  const MY="MYTH",DROP_P=.05,STAGE="tomb12",DROP_ST=["tomb12","seaguard13","lunch14","chess15","math16","abc17","lab18","art19","music20","game21"],LV=200;
 
   /* ---------- ①稀有度 ---------- */
   if(!RAR.includes(MY))RAR.push(MY);   /* 抽卡的 weighted 迴圈用各自的權重表，沒有 MYTH 的權重，不會抽到；圖鑑排序靠 RAR.indexOf，所以要加進來 */
