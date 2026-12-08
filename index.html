@@ -10052,8 +10052,9 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
 })();
 /* ===== V389 協同作戰 coop.js：覆蓋層，線上插在 myth.js 的 IIFE 結尾「})();」之後、主 script 標籤結束之前（最後載入） =====
    老師 12/8：學生為了派誰出戰吵架 → 選人畫面加「協同作戰」，可再選最多 4 位協同者。
-   ①協同者不進戰鬥；有協同者時，結算總獎勵（金幣、經驗）×CO.MULT，由「出戰人數＋協同人數」平分：
-     協同者每人拿 1 份（整數無條件捨去）；其餘全部（含餘數）照原本 bShares 的比例分給存活的出戰者。
+   ①協同者不進戰鬥；有協同者時，每個人都拿「帶滿 CO.MAX 位協同者」時的份量（V390 起；V389 原本是不論人數都 ×1.5 再平分，帶 1 位時出戰者拿最多，學生會只想帶 1 位）：
+     一份＝原獎勵×CO.MULT÷(出戰人數＋CO.MAX)；協同者每人 1 份（無條件捨去）；出戰者合計「出戰人數」份（含餘數），照原本 bShares 的比例分給存活的出戰者。
+     出戰 4 人時：出戰者合計固定 75%，協同者每人固定 18.75%，帶幾位都不影響出戰者。
      全隊倒下（bShares 為空）時協同者也沒有獎勵。
    ②限定傳說裝備（invAdd "g_…" 且 dropOnly）：原本從存活出戰者隨機一人 → 協同者以 CO.DROP_W（一半）權重加入抽籤；
      神話裝備（每位存活者各擲 DROP_P）：每位協同者另擲 DROP_P×CO.DROP_W，依協同者自己的職業挑。乞丐順手牽羊偷到的不改（戰鬥中，不是 won／wavewon）。
@@ -10061,6 +10062,7 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
    ④出戰／協同累計次數 s.coopN={f,c}（V389 起累計），顯示在選隊長、選隊員、選協同者的卡片上，方便輪替。
    ⑤「使用上次的隊伍」、自動重刷會沿用協同者（次數用完的會自動移除）。無盡之塔不適用。 */
 const CO={MULT:1.5,MAX:4,DROP_W:.5};
+const coPct=nF=>Math.round(CO.MULT*nF/(nF+CO.MAX)*100);
 const coUsed=s=>(cvUsed(s).co||0);
 const coLeft=s=>{const m=S.cfg.memDay;return m>0?Math.max(0,m-coUsed(s)):99};
 const coStat=s=>{const n=s.coopN||{};return `出戰 ${n.f||0}・協同 ${n.c||0}`};
@@ -10077,7 +10079,7 @@ let coPend=null;
     const L=coValid(pend||[],pos);
     if(L.length){R.coop=L;
       L.forEach(id=>{const s=stu(id),d=s.dun&&s.dun.d===S.day?s.dun:(s.dun={d:S.day,cap:0,mem:0});d.co=(d.co||0)+1;s.coopN=s.coopN||{};s.coopN.c=(s.coopN.c||0)+1});
-      bLog(`🤝 協同作戰：${L.map(id=>stu(id).name).join("、")}（不上場；結算獎勵 ×${CO.MULT}，${pos.filter(Boolean).length+L.length} 人平分）`)}
+      bLog(`🤝 協同作戰：${L.map(id=>stu(id).name).join("、")}（不上場；出戰者拿原本的 ${coPct(pos.filter(Boolean).length)}%，協同者各拿一份）`)}
     if(S.lastParty&&S.lastParty.stage===stageId)S.lastParty.coop=L.slice();
     save()}}catch(e){console.warn("[coop] start",e)}
   return r}}
@@ -10107,7 +10109,7 @@ if(typeof rpRestart==="function"){const _rr=rpRestart;rpRestart=function(R){
   if(cv&&cv.step==="coop"&&!(S.run&&cv.step==="battle")){
     const P=(cv.pos||[]).filter(Boolean),L=cv.coop=coValid(cv.coop,cv.pos),ok=S.students.filter(s=>cvOK(s)&&!P.includes(s.id));
     const msg=ui.msg?`<p><b>${esc(ui.msg)}</b></p>`:"";
-    modal("探險洞窟",`${msg}<h3>🤝 協同作戰：選擇協同者（最多 ${CO.MAX} 位）</h3><p class="muted">協同者<b>不會上場戰鬥</b>。有協同者時，這場的金幣與經驗總獎勵 ×${CO.MULT}，由出戰 ${P.length} 人＋協同者平分（出戰者的部分照原本隊長／隊員比例）；全隊倒下就都沒有獎勵。限定傳說與神話裝備，協同者也有一半的機會抽到。</p>
+    modal("探險洞窟",`${msg}<h3>🤝 協同作戰：選擇協同者（最多 ${CO.MAX} 位）</h3><p class="muted">協同者<b>不會上場戰鬥</b>。不論帶幾位，出戰者合計固定拿原本金幣與經驗的 ${coPct(P.length)}%（照原本隊長／隊員比例），協同者每人固定拿 ${Math.round(CO.MULT/(P.length+CO.MAX)*1000)/10}%；全隊倒下就都沒有獎勵。限定傳說與神話裝備，協同者也有一半的機會抽到。</p>
     <p>出戰隊伍：${P.map(id=>`<b>${esc(stu(id).name)}</b>`).join("、")}</p>
     <div class="grid">${ok.map(s=>{const on=L.includes(s.id),l=coLeft(s),dis=!l||(!on&&L.length>=CO.MAX);return `<button class="chip" data-act="cv-co" data-id="${s.id}" aria-pressed="${on}" ${dis&&!on?"disabled":""} style="${dis&&!on?"opacity:.5":""}">${sprite(s,3)}<b>${s.no?esc(s.no)+" ":""}${esc(s.name)}</b><span class="tk">${esc(roleName(s))} Lv.${level(s)}</span><span class="tk">${coStat(s)}</span>${l?"":'<span class="tag">今天協同次數已滿</span>'}</button>`}).join("")||'<p class="muted">沒有其他可以協同的冒險者。</p>'}</div>
     <p>已選 ${L.length} / ${CO.MAX} 位協同者</p><div class="row"><button class="btn good" data-act="cv-co-done">完成，回到排站位</button>${L.length?'<button class="btn alt" data-act="cv-co-clear">全部取消</button>':""}</div>`);return}
@@ -10117,7 +10119,7 @@ if(typeof rpRestart==="function"){const _rr=rpRestart;rpRestart=function(R){
     if(typeof body==="string"&&title==="探險洞窟"&&ui.k==="cave"&&!coIsTw(cv.stage)){
       if(cv.step==="deploy"){
         const L=cv.coop=coValid(cv.coop,cv.pos),n=(cv.pos||[]).filter(Boolean).length;
-        const blk=`<div class="stagecard" style="margin:8px 0"><div class="stinfo"><div class="stname">🤝 協同作戰</div><div class="muted">${L.length?`協同者：<b>${L.map(id=>esc(stu(id).name)).join("、")}</b>（不上場）<br>結算總獎勵 ×${CO.MULT}，${n+L.length} 人平分`:`可再選最多 ${CO.MAX} 位不上場的同學，大家一起分獎勵（總獎勵 ×${CO.MULT}）`}</div></div><div class="stgo"><button class="btn alt" data-act="cv-coop">${L.length?`修改協同者（${L.length}/${CO.MAX}）`:"選擇協同者"}</button></div></div>`;
+        const blk=`<div class="stagecard" style="margin:8px 0"><div class="stinfo"><div class="stname">🤝 協同作戰</div><div class="muted">${L.length?`協同者：<b>${L.map(id=>esc(stu(id).name)).join("、")}</b>（不上場）<br>出戰者合計拿原本的 ${coPct(n)}%，協同者每人一份（帶幾位都一樣）`:`可再選最多 ${CO.MAX} 位不上場的同學，一起分獎勵（出戰者合計拿原本的 ${coPct(n)}%，協同者每人一份）`}</div></div><div class="stgo"><button class="btn alt" data-act="cv-coop">${L.length?`修改協同者（${L.length}/${CO.MAX}）`:"選擇協同者"}</button></div></div>`;
         body=body.replace('<div class="row"><button class="btn good" data-act="cv-go">',blk+'<div class="row"><button class="btn good" data-act="cv-go">')}
       if(cv.step==="cap"||cv.step==="mem")
         body=body.replace(/(data-act="cv-(?:cap|mem)" data-id="([^"]+)"[^>]*>[\s\S]*?)(<\/button>)/g,(m0,a,id,c)=>{const s=stu(id);return s?`${a}<span class="tk">${coStat(s)}</span>${c}`:m0})}
@@ -10132,11 +10134,11 @@ if(typeof rpRestart==="function"){const _rr=rpRestart;rpRestart=function(R){
   if(R.phase==="won")R.units.filter(u=>u.side==="p").forEach(u=>{const s=stu(u.sid);if(s){s.badges=s.badges||{};s.badges[R.stage]=1}});
   const sh=bShares(),out=[],H=R.coop.map(stu).filter(Boolean);
   if(sh.length){
-    const nF=(R.party||[]).filter(Boolean).length,tot=nF+H.length,G=Math.floor(R.gold*CO.MULT),X=Math.floor(R.xp*CO.MULT);
-    const hg=Math.floor(G/tot),hx=Math.floor(X/tot),fg=G-hg*H.length,fx=X-hx*H.length;
+    const nF=(R.party||[]).filter(Boolean).length,tot=nF+CO.MAX;
+    const hg=Math.floor(R.gold*CO.MULT/tot),hx=Math.floor(R.xp*CO.MULT/tot),fg=Math.floor(R.gold*CO.MULT*nF/tot),fx=Math.floor(R.xp*CO.MULT*nF/tot);
     const F=sh.map(([id,r])=>[id,Math.floor(fg*r),Math.floor(fx*r)]);
     if(F.length){const top=F.reduce((b,x,i)=>sh[i][1]>sh[b][1]?i:b,0);F[top][1]+=fg-F.reduce((t,x)=>t+x[1],0);F[top][2]+=fx-F.reduce((t,x)=>t+x[2],0)}
-    out.push(`🤝 協同作戰：總獎勵 ${R.gold}×${CO.MULT}＝${G} 金幣、${X} 經驗，${tot} 人平分`);
+    out.push(`🤝 協同作戰：出戰者合計 ${fg} 金幣、${fx} 經驗（原本的 ${coPct(nF)}%），協同者每人 ${hg} 金幣、${hx} 經驗`);
     F.forEach(([id,g,x])=>{const s=stu(id);if(!s)return;s.tokens+=g;addExp(s,x);out.push(`${s.name} +${g} 金幣 +${x} 經驗`)});
     H.forEach(s=>{s.tokens+=hg;addExp(s,hx);out.push(`${s.name}（協同） +${hg} 金幣 +${hx} 經驗`)});
   }
@@ -10149,7 +10151,7 @@ if(typeof rpRestart==="function"){const _rr=rpRestart;rpRestart=function(R){
   try{const R=bR();if(R&&R.coop&&R.coop.length&&!R.settled&&R.over&&!coIsTw(R.stage)&&typeof document!=="undefined"){
     const el=document.querySelector(".bcmd.end .muted");
     if(el&&!el.parentNode.querySelector(".coopsh")){const d=document.createElement("div");d.className="muted coopsh";
-      d.textContent=bShares().length?`🤝 協同作戰：總獎勵 ×${CO.MULT}，出戰者與協同者（${R.coop.map(id=>(stu(id)||{}).name).join("、")}）平分`:`🤝 協同者（${R.coop.map(id=>(stu(id)||{}).name).join("、")}）也沒有獎勵`;
+      d.textContent=bShares().length?`🤝 協同作戰：出戰者合計拿上面的 ${coPct((R.party||[]).filter(Boolean).length)}%，協同者（${R.coop.map(id=>(stu(id)||{}).name).join("、")}）每人另拿一份`:`🤝 協同者（${R.coop.map(id=>(stu(id)||{}).name).join("、")}）也沒有獎勵`;
       el.after(d)}}}catch(e){}
   return r}}
 /* ---------- 掉落抽籤 ---------- */
