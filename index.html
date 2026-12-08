@@ -10050,6 +10050,134 @@ function mythQ(g){return `<div class="dropprev"><span class="dpl">限定掉落</
   mythSync();
   globalThis.MYTH={fx:mythFx,dropFx:mythDropFx,DROP_P,STAGE,LV,SETS,MYK,STAR_T,STAR_UP,new:mythNew,up:mythUp,owned:mythOwned,starBonus,gids:mythGids,pick:mythPick,roll:mythRoll,sync:mythSync,isNT,pot:mythPot,potFx:mythPotFx,potEffect:potFx,POT_T,POT_RE,POT_FIRST,potRollOne};
 })();
+/* ===== V389 協同作戰 coop.js：覆蓋層，線上插在 myth.js 的 IIFE 結尾「})();」之後、主 script 標籤結束之前（最後載入） =====
+   老師 12/8：學生為了派誰出戰吵架 → 選人畫面加「協同作戰」，可再選最多 4 位協同者。
+   ①協同者不進戰鬥；有協同者時，結算總獎勵（金幣、經驗）×CO.MULT，由「出戰人數＋協同人數」平分：
+     協同者每人拿 1 份（整數無條件捨去）；其餘全部（含餘數）照原本 bShares 的比例分給存活的出戰者。
+     全隊倒下（bShares 為空）時協同者也沒有獎勵。
+   ②限定傳說裝備（invAdd "g_…" 且 dropOnly）：原本從存活出戰者隨機一人 → 協同者以 CO.DROP_W（一半）權重加入抽籤；
+     神話裝備（每位存活者各擲 DROP_P）：每位協同者另擲 DROP_P×CO.DROP_W，依協同者自己的職業挑。乞丐順手牽羊偷到的不改（戰鬥中，不是 won／wavewon）。
+   ③協同者不能是本隊出戰者；每天協同次數上限沿用 S.cfg.memDay（另計在 s.dun.co，不佔隊員次數）。
+   ④出戰／協同累計次數 s.coopN={f,c}（V389 起累計），顯示在選隊長、選隊員、選協同者的卡片上，方便輪替。
+   ⑤「使用上次的隊伍」、自動重刷會沿用協同者（次數用完的會自動移除）。無盡之塔不適用。 */
+const CO={MULT:1.5,MAX:4,DROP_W:.5};
+const coUsed=s=>(cvUsed(s).co||0);
+const coLeft=s=>{const m=S.cfg.memDay;return m>0?Math.max(0,m-coUsed(s)):99};
+const coStat=s=>{const n=s.coopN||{};return `出戰 ${n.f||0}・協同 ${n.c||0}`};
+const coIsTw=st=>typeof TW!=="undefined"&&st===TW.ID;
+function coValid(ids,pos){const P=(pos||[]).filter(Boolean);
+  return [...new Set(ids||[])].filter(id=>{const s=stu(id);return s&&!P.includes(id)&&cvOK(s)&&coLeft(s)>0}).slice(0,CO.MAX)}
+let coPend=null;
+/* ---------- 出發：bStart 之後掛上協同者、記次數 ---------- */
+{const _bs=bStart;bStart=function(stageId,cap,pos){
+  const pend=coPend;coPend=null;
+  const r=_bs.apply(this,arguments),R=S.run;
+  try{if(R&&R.stage===stageId&&!coIsTw(stageId)){
+    pos.filter(Boolean).forEach(id=>{const s=stu(id);if(s){s.coopN=s.coopN||{};s.coopN.f=(s.coopN.f||0)+1}});
+    const L=coValid(pend||[],pos);
+    if(L.length){R.coop=L;
+      L.forEach(id=>{const s=stu(id),d=s.dun&&s.dun.d===S.day?s.dun:(s.dun={d:S.day,cap:0,mem:0});d.co=(d.co||0)+1;s.coopN=s.coopN||{};s.coopN.c=(s.coopN.c||0)+1});
+      bLog(`🤝 協同作戰：${L.map(id=>stu(id).name).join("、")}（不上場；結算獎勵 ×${CO.MULT}，${pos.filter(Boolean).length+L.length} 人平分）`)}
+    if(S.lastParty&&S.lastParty.stage===stageId)S.lastParty.coop=L.slice();
+    save()}}catch(e){console.warn("[coop] start",e)}
+  return r}}
+if(typeof rpRestart==="function"){const _rr=rpRestart;rpRestart=function(R){
+  const old=R&&R.coop?R.coop.slice():null;coPend=old;
+  const r=_rr.apply(this,arguments);coPend=null;
+  try{const N=S.run;if(old&&old.length&&N){const lost=old.filter(id=>!(N.coop||[]).includes(id));if(lost.length)bLog(`🤝 ${lost.map(id=>(stu(id)||{}).name).join("、")} 今天不能再協同，已移出協同名單`)}}catch(e){}
+  return r}}
+/* ---------- 選人畫面 ---------- */
+{const _ca=cvAct;cvAct=function(a,d){
+  const cv=ui.cv=ui.cv||{step:"home",cap:null,mem:[],pos:[],sel:null};
+  switch(a){
+    case"cv-coop":ui.msg="";cv.coop=coValid(cv.coop,cv.pos);cv.step="coop";return;
+    case"cv-co":{ui.msg="";const L=cv.coop=coValid(cv.coop,cv.pos),i=L.indexOf(d.id);
+      if(i>=0)L.splice(i,1);else if(L.length<CO.MAX)L.push(d.id);else ui.msg=`協同者最多 ${CO.MAX} 位。`;return}
+    case"cv-co-clear":ui.msg="";cv.coop=[];return;
+    case"cv-co-done":ui.msg="";cv.step="deploy";return;
+    case"cv-go":coPend=coIsTw(cv.stage)?null:coValid(cv.coop,cv.pos);break;
+  }
+  const r=_ca.apply(this,arguments);
+  if(a==="cv-start")cv.coop=[];
+  if(a==="cv-last"){const lp=S.lastParty;cv.coop=lp&&lp.coop?coValid(lp.coop,cv.pos):[]}
+  if(a!=="cv-go")coPend=null;
+  return r}}
+{const _pc=pCave;pCave=function(){
+  const cv=ui.cv;
+  if(cv&&cv.step==="coop"&&!(S.run&&cv.step==="battle")){
+    const P=(cv.pos||[]).filter(Boolean),L=cv.coop=coValid(cv.coop,cv.pos),ok=S.students.filter(s=>cvOK(s)&&!P.includes(s.id));
+    const msg=ui.msg?`<p><b>${esc(ui.msg)}</b></p>`:"";
+    modal("探險洞窟",`${msg}<h3>🤝 協同作戰：選擇協同者（最多 ${CO.MAX} 位）</h3><p class="muted">協同者<b>不會上場戰鬥</b>。有協同者時，這場的金幣與經驗總獎勵 ×${CO.MULT}，由出戰 ${P.length} 人＋協同者平分（出戰者的部分照原本隊長／隊員比例）；全隊倒下就都沒有獎勵。限定傳說與神話裝備，協同者也有一半的機會抽到。</p>
+    <p>出戰隊伍：${P.map(id=>`<b>${esc(stu(id).name)}</b>`).join("、")}</p>
+    <div class="grid">${ok.map(s=>{const on=L.includes(s.id),l=coLeft(s),dis=!l||(!on&&L.length>=CO.MAX);return `<button class="chip" data-act="cv-co" data-id="${s.id}" aria-pressed="${on}" ${dis&&!on?"disabled":""} style="${dis&&!on?"opacity:.5":""}">${sprite(s,3)}<b>${s.no?esc(s.no)+" ":""}${esc(s.name)}</b><span class="tk">${esc(roleName(s))} Lv.${level(s)}</span><span class="tk">${coStat(s)}</span>${l?"":'<span class="tag">今天協同次數已滿</span>'}</button>`}).join("")||'<p class="muted">沒有其他可以協同的冒險者。</p>'}</div>
+    <p>已選 ${L.length} / ${CO.MAX} 位協同者</p><div class="row"><button class="btn good" data-act="cv-co-done">完成，回到排站位</button>${L.length?'<button class="btn alt" data-act="cv-co-clear">全部取消</button>':""}</div>`);return}
+  return _pc.apply(this,arguments)}}
+{const _md=modal;modal=function(title,body,...rest){
+  try{const cv=ui.cv||{};
+    if(typeof body==="string"&&title==="探險洞窟"&&ui.k==="cave"&&!coIsTw(cv.stage)){
+      if(cv.step==="deploy"){
+        const L=cv.coop=coValid(cv.coop,cv.pos),n=(cv.pos||[]).filter(Boolean).length;
+        const blk=`<div class="stagecard" style="margin:8px 0"><div class="stinfo"><div class="stname">🤝 協同作戰</div><div class="muted">${L.length?`協同者：<b>${L.map(id=>esc(stu(id).name)).join("、")}</b>（不上場）<br>結算總獎勵 ×${CO.MULT}，${n+L.length} 人平分`:`可再選最多 ${CO.MAX} 位不上場的同學，大家一起分獎勵（總獎勵 ×${CO.MULT}）`}</div></div><div class="stgo"><button class="btn alt" data-act="cv-coop">${L.length?`修改協同者（${L.length}/${CO.MAX}）`:"選擇協同者"}</button></div></div>`;
+        body=body.replace('<div class="row"><button class="btn good" data-act="cv-go">',blk+'<div class="row"><button class="btn good" data-act="cv-go">')}
+      if(cv.step==="cap"||cv.step==="mem")
+        body=body.replace(/(data-act="cv-(?:cap|mem)" data-id="([^"]+)"[^>]*>[\s\S]*?)(<\/button>)/g,(m0,a,id,c)=>{const s=stu(id);return s?`${a}<span class="tk">${coStat(s)}</span>${c}`:m0})}
+  }catch(e){console.warn("[coop] modal",e)}
+  return _md.call(this,title,body,...rest)}}
+/* ---------- 結算 ---------- */
+{const _st=bSettle;bSettle=function(){
+  const R=bR();
+  if(!R||R.settled||!R.coop||!R.coop.length||coIsTw(R.stage))return _st.apply(this,arguments);
+  R.units.forEach(u=>{u.sdw=false;u.avKeep=0});
+  R.settled=true;
+  if(R.phase==="won")R.units.filter(u=>u.side==="p").forEach(u=>{const s=stu(u.sid);if(s){s.badges=s.badges||{};s.badges[R.stage]=1}});
+  const sh=bShares(),out=[],H=R.coop.map(stu).filter(Boolean);
+  if(sh.length){
+    const nF=(R.party||[]).filter(Boolean).length,tot=nF+H.length,G=Math.floor(R.gold*CO.MULT),X=Math.floor(R.xp*CO.MULT);
+    const hg=Math.floor(G/tot),hx=Math.floor(X/tot),fg=G-hg*H.length,fx=X-hx*H.length;
+    const F=sh.map(([id,r])=>[id,Math.floor(fg*r),Math.floor(fx*r)]);
+    if(F.length){const top=F.reduce((b,x,i)=>sh[i][1]>sh[b][1]?i:b,0);F[top][1]+=fg-F.reduce((t,x)=>t+x[1],0);F[top][2]+=fx-F.reduce((t,x)=>t+x[2],0)}
+    out.push(`🤝 協同作戰：總獎勵 ${R.gold}×${CO.MULT}＝${G} 金幣、${X} 經驗，${tot} 人平分`);
+    F.forEach(([id,g,x])=>{const s=stu(id);if(!s)return;s.tokens+=g;addExp(s,x);out.push(`${s.name} +${g} 金幣 +${x} 經驗`)});
+    H.forEach(s=>{s.tokens+=hg;addExp(s,hx);out.push(`${s.name}（協同） +${hg} 金幣 +${hx} 經驗`)});
+  }
+  addLog(`探險「${STAGES.find(x=>x.id===R.stage).name}」結束（到第 ${R.wave+1} 波）。${out.slice(1).join("、")||"沒有人獲得獎勵（協同者："+H.map(s=>s.name).join("、")+"）"}`);
+  R.result=out.length?out:[`全隊倒下，協同者（${H.map(s=>s.name).join("、")}）也沒有獎勵。`];
+  try{save()}catch(e){}
+}}
+{const _pb=pBattle;pBattle=function(){
+  const r=_pb.apply(this,arguments);
+  try{const R=bR();if(R&&R.coop&&R.coop.length&&!R.settled&&R.over&&!coIsTw(R.stage)&&typeof document!=="undefined"){
+    const el=document.querySelector(".bcmd.end .muted");
+    if(el&&!el.parentNode.querySelector(".coopsh")){const d=document.createElement("div");d.className="muted coopsh";
+      d.textContent=bShares().length?`🤝 協同作戰：總獎勵 ×${CO.MULT}，出戰者與協同者（${R.coop.map(id=>(stu(id)||{}).name).join("、")}）平分`:`🤝 協同者（${R.coop.map(id=>(stu(id)||{}).name).join("、")}）也沒有獎勵`;
+      el.after(d)}}}catch(e){}
+  return r}}
+/* ---------- 掉落抽籤 ---------- */
+let coRe=null;
+{const _ia=invAdd;invAdd=function(s,pid,n){
+  try{const R=S.run;
+    if(R&&R.coop&&R.coop.length&&!coIsTw(R.stage)&&(R.phase==="won"||R.phase==="wavewon")&&s&&typeof pid==="string"&&pid.startsWith("g_")
+      &&typeof GEARDEF!=="undefined"&&GEARDEF[pid.slice(2)]&&GEARDEF[pid.slice(2)].dropOnly&&(R.party||[]).includes(s.id)){
+      const a=Math.max(1,bAlive("p").length),H=R.coop.map(stu).filter(Boolean),w=H.length*CO.DROP_W;
+      if(H.length&&Math.random()<w/(a+w)){const h=H[Math.floor(Math.random()*H.length)],u=R.units.find(x=>x.side==="p"&&x.sid===s.id);
+        coRe={from:u?u.name:s.name,from2:s.name,to:h.name};s=h}}}catch(e){console.warn("[coop] drop",e)}
+  return _ia.call(this,s,pid,n)}}
+{const _bl=bLog;bLog=function(msg,...rest){
+  if(coRe&&typeof msg==="string"&&(msg.includes(coRe.from)||msg.includes(coRe.from2))){
+    msg=msg.replace(msg.includes(coRe.from)?coRe.from:coRe.from2,`${coRe.to}（協同抽籤）`);
+    const c=coRe;coRe=null;setTimeout(()=>{coA=null},0);coA=c}
+  return _bl.call(this,msg,...rest)}}
+let coA=null;
+{const _al=addLog;addLog=function(msg,...rest){
+  if(coA&&typeof msg==="string"&&msg.includes(coA.from2)){msg=msg.replace(coA.from2,`${coA.to}（協同抽籤）`);coA=null}
+  return _al.call(this,msg,...rest)}}
+{const _bc=bCheck;bCheck=function(){
+  const r=_bc.apply(this,arguments),R=bR();
+  try{if(R&&R.coop&&R.coop.length&&R.phase==="won"&&R.mythDropped&&!R.coMy&&!coIsTw(R.stage)&&globalThis.MYTH){R.coMy=1;
+    R.coop.map(stu).filter(Boolean).forEach(s=>{if(Math.random()>=MYTH.DROP_P*CO.DROP_W)return;const k=MYTH.pick(s.cls);if(!k)return;
+      if(MYTH.new(s,k,0)){save();bLog(`✨ ${s.name}（協同） 獲得了神話裝備「${GEARDEF[k].n}」！`)}})}}catch(e){console.warn("[coop] myth",e)}
+  return r}}
+window.COOP={CO,coLeft,coValid};
 </script>
 <script>
 /* V295 背景音樂：依畫面自動切換（主畫面／無盡之塔大廳／塔戰鬥／各關卡戰鬥），淡入淡出，右下角按鈕調音量 */
