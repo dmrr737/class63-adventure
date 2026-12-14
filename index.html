@@ -10180,6 +10180,47 @@ let coA=null;
       if(MYTH.new(s,k,0)){save();bLog(`✨ ${s.name}（協同） 獲得了神話裝備「${GEARDEF[k].n}」！`)}})}}catch(e){console.warn("[coop] myth",e)}
   return r}}
 window.COOP={CO,coLeft,coValid};
+/* ===== V391 深淵狂潮（倖存者模式）survivor.js =====
+   設計與原型紀錄見 99_倖存者模式原型A.md。遊戲本體在 sv.html（與 index.html 同一層），素材在 assets/sv/（角色立繪直接用 assets/char/）。
+   入口：聖塔廣場點「無盡之塔」→ 先出現選擇頁（無盡之塔／深淵狂潮）；塔有進行中的一輪時直接接回塔，不出現選擇頁。
+   深淵狂潮以全螢幕 iframe 開啟（樣式與程式和遊戲完全隔開），透過 window.SV 讀寫存檔：
+     S.sv.best[學生id]＝個人最佳 {t 秒, k 擊倒, lv, win, job 職業名, d 日期}；S.sv.day[學生id]＝{d 日期, n 今天已從這個模式拿到的碎片}。
+   獎勵（老師 12/14：排行榜＋始源碎片、不限場數）：每撐過 1 分鐘 SVC.PER 片、勝利（6 分鐘）再 SVC.WIN 片；每人每天最多 SVC.CAP 片。
+   放在 coop.js 之後（最後載入的覆蓋層）。 */
+{
+const SVC={PER:1,WIN:4,CAP:10};
+const svDay=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const svData=()=>{if(!S.sv||typeof S.sv!=="object")S.sv={};S.sv.best=S.sv.best||{};S.sv.day=S.sv.day||{};return S.sv};
+const svToday=id=>{const D=svData().day[id];return D&&D.d===svDay()?D.n:0};
+window.SV={
+  cfg:()=>({per:SVC.PER,win:SVC.WIN,cap:SVC.CAP}),
+  list:()=>S.students.filter(s=>s.ready&&!s.jail).map(s=>({s,best:svData().best[s.id]||null,today:svToday(s.id)})),
+  hair(s){try{return STU.url(s)}catch(e){return null}},
+  result(id,r){const s=stu(id);if(!s)return null;const V=svData(),t=Math.floor(r.t||0);
+    let sh=Math.floor(t/60)*SVC.PER+(r.win?SVC.WIN:0);const left=Math.max(0,SVC.CAP-svToday(id)),capped=sh>left;sh=Math.min(sh,left);
+    if(sh>0){s.shard=(s.shard||0)+sh;V.day[id]={d:svDay(),n:svToday(id)+sh}}
+    const b=V.best[id],rec={t,k:r.kills|0,lv:r.lv|0,win:!!r.win,job:String(r.job||""),d:svDay()},best=!b||t>b.t||(t===b.t&&rec.k>b.k);
+    if(best)V.best[id]=rec;
+    addLog(`${s.name} 挑戰深淵狂潮：存活 ${Math.floor(t/60)} 分 ${t%60} 秒、擊倒 ${rec.k}${sh?`，獲得始源碎片 ${sh}`:""}`);
+    save();return{sh,capped,best}},
+  open(){if(document.getElementById("svframe"))return;const f=document.createElement("iframe");f.id="svframe";f.src="sv.html?v=391";f.title="深淵狂潮";
+    f.setAttribute("allow","fullscreen");f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300000;background:#0d0b14";
+    f.onload=()=>{try{f.contentWindow.focus()}catch(e){}};document.body.appendChild(f)},
+  close(){const f=document.getElementById("svframe");if(f)f.remove();render()}};
+/* 無盡之塔的選擇頁 */
+{const _w=pWip3;pWip3=function(){
+  if(ui.k==="tower"&&!ui.twGo&&!(S.run&&S.run.tw)){
+    chapelModal("無盡之塔",`<p class="muted">要挑戰哪一種？</p><div class="svlob">
+      <button class="svcard" data-act="sv-tower"><b>🗼 無盡之塔</b><span>和隊友一層一層往上爬，回合制戰鬥，取得始源碎片與限定裝備。</span></button>
+      <button class="svcard sv2" data-act="sv-open"><b>⚔ 深淵狂潮</b><span>一個人在怪物潮裡撐過 6 分鐘！走位閃躲、撿經驗升級、選技能、場內升階。排行榜＋始源碎片（每人每天最多 ${SVC.CAP} 片）。</span></button></div>`,"tower");return}
+  return _w.apply(this,arguments)}}
+{const _a=act;act=function(a,d){
+  if(a==="sv-tower"){ui.twGo=1;render();return}
+  if(a==="sv-open"){SV.open();return}
+  if(a==="open"||a==="close"||a==="scene")ui.twGo=0;
+  return _a.apply(this,arguments)}}
+if(typeof document!=="undefined"){const st=document.createElement("style");st.textContent=".svlob{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:8px}.svcard{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px;border-radius:12px;border:2px solid #c9a45c;background:#fff8ea;color:#3b2a14;font:inherit;cursor:pointer}.svcard b{font-size:20px}.svcard span{font-size:14px;line-height:1.5}.svcard.sv2{background:#2a1f3a;color:#f3ead8;border-color:#b56bff}.svcard:hover{filter:brightness(1.06);transform:translateY(-1px)}";document.head.appendChild(st)}
+}
 </script>
 <script>
 /* V295 背景音樂：依畫面自動切換（主畫面／無盡之塔大廳／塔戰鬥／各關卡戰鬥），淡入淡出，右下角按鈕調音量 */
