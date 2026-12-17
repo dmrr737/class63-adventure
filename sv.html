@@ -56,6 +56,7 @@ html,body{margin:0;height:100%;background:#0d0b14;color:#f3ead8;font-family:"Not
 .tabs{display:flex;gap:8px;justify-content:center;margin:10px 0 4px}
 .cls .sub{display:block;color:#d8b4ff;font-size:11px}
 .gsel{font:inherit;font-size:16px;padding:6px 10px;border-radius:8px;background:#1a1424;color:#f3ead8;border:1px solid #c9a45c;max-width:100%}
+.treewrap{overflow-x:auto;margin-top:8px;background:radial-gradient(ellipse at 50% 100%,#2b3a2a 0,#141020 70%);border-radius:12px;border:1px solid #fff2}.tree{display:block;width:100%;min-width:560px;height:auto}.tree line{stroke:#4a4458;stroke-width:4}.tree line.on{stroke:#c9a45c}.tree .nd{cursor:pointer}.tree .nd circle{fill:#1a1424;stroke:#5a5468;stroke-width:3}.tree .nd.lock{opacity:.55}.tree .nd.can circle{stroke:#ffd98a;fill:#34284a}.tree .nd.own circle{fill:#c9a45c;stroke:#ffe9b0}.tree .nd.sel circle{stroke:#fff;stroke-width:5}.tree text{fill:#f3ead8;font-size:12px;text-anchor:middle;pointer-events:none}.tree text.ic{font-size:20px}.tree text.cn{font-size:14px;font-weight:700;fill:#ffd98a}.ninfo{display:flex;align-items:center;gap:10px;text-align:left;background:#0005;border:1px solid #c9a45c88;border-radius:10px;padding:10px;margin-top:8px;min-height:64px}.ninfo .nm{flex:1}.ninfo .nm b{font-size:16px}.ninfo .nm div{font-size:13px;color:#d6cbb8}
 .nrow{display:flex;align-items:center;gap:10px;text-align:left;background:#0005;border:1px solid #fff2;border-radius:10px;padding:8px 10px;margin-top:8px}.nrow .nm{flex:1}.nrow .nm b{font-size:15px}.nrow .nm div{font-size:12px;color:#d6cbb8}.nrow .pip{letter-spacing:2px;color:#ffd98a;white-space:nowrap}
 .rk{width:100%;border-collapse:collapse;font-size:14px;text-align:left}.rk td,.rk th{padding:5px 6px;border-bottom:1px solid #fff2}.rk th{color:#ffd98a;font-size:12px}.rk tr.me1 td{color:#ffd98a}
 @media (max-width:520px){#slots{top:auto;bottom:14px;max-width:150px}#slots .s{width:28px;height:28px}.grid6{grid-template-columns:repeat(2,1fr)}.box{padding:12px}}
@@ -75,7 +76,7 @@ html,body{margin:0;height:100%;background:#0d0b14;color:#f3ead8;font-family:"Not
 <div class="ov on" id="ovStart"><div class="box wide">
   <div class="toprow"><h1>深淵狂潮</h1><button class="btn gray sm" id="exitbtn">← 回無盡之塔</button></div>
   <div class="muted">每 100 秒出現一位 Boss（第一～十二關的 Boss 依序登場，各有招式），擊破 12 位就通關，之後是無盡循環，比誰撐得久。普攻自動施放，升級時從自己職業的技能中挑選（最多 4 個）；Lv10 起在場內升階，Lv55 選擇七階路線。<br><span id="rewardTxt"></span></div>
-  <div class="tabs"><button class="btn sm" id="tabWho">選擇冒險者</button><button class="btn gray sm" id="tabGrow">🌟 成長</button><button class="btn gray sm" id="tabRank">🏆 排行榜</button></div>
+  <div class="tabs"><button class="btn sm" id="tabWho">選擇冒險者</button><button class="btn gray sm" id="tabGrow">🌳 探淵之樹</button><button class="btn gray sm" id="tabRank">🏆 排行榜</button></div>
   <div id="whoPane"><div class="grid6" id="clsgrid"></div></div>
   <div id="growPane" style="display:none"></div>
   <div id="rankPane" style="display:none"></div>
@@ -274,10 +275,10 @@ function newGame(stu){const k=CLK[stu.cls]||"w",c=Object.assign({},CL[k],{img:k+
   spawnAcc:0,bossIdx:0,bdone:0,cleared:0,EB:[],HZ:[],KEYS:[],dreamT:0,tier:1,pendLv:0,hitFlash:0,eid:0,combo:0,comboT:0,reviveCd:0,decoy:null,spin:null,bliz:null,dom:null,tint:null};
  /* 局外成長（V393）：每位學生自己的節點，等級由 parent.SV.node 讀取 */
  const nd=G.nd=(()=>{try{return(PA&&PA.SV.node(stu.id))||{}}catch(e){return{}}})(),P=G.P;
- P.mhp=P.hp=Math.round(P.mhp*(1+.08*(nd.hp||0)));P.spd*=1+.04*(nd.spd||0);G.pendLv=nd.start||0;G.reroll=nd.reroll||0;G.nrev=nd.revive||0;
+ P.mhp=P.hp=Math.round(P.mhp*(1+.08*(nd.hp||0)+.15*(nd.heart||0)));P.spd*=1+.04*(nd.spd||0);G.pendLv=nd.start||0;G.reroll=nd.reroll||0;G.nrev=nd.revive||0;
  reqHair();loadBoss(0);refreshSlots()}
 const stat=k=>(G.ps[k]||0),skl=k=>(G.sk[k]?G.sk[k].lv:0),F=L=>1+.25*(L-1);
-const dmgMul=()=>(1+.06*(G.nd.dmg||0))*(1+(G.tdm||0))*(1+RP("dmg"))*(1+.1*stat("might"))*(1+.08*skl("elemental_enchant"))*(1+G.combo*(.02+.01*skl("assassin_combo")));
+const dmgMul=()=>(1+.06*(G.nd.dmg||0)+.15*(G.nd.heart||0))*(1+(G.tdm||0))*(1+RP("dmg"))*(1+.1*stat("might"))*(1+.08*skl("elemental_enchant"))*(1+G.combo*(.02+.01*skl("assassin_combo")));
 const cdMul=()=>Math.pow(.93,stat("haste"))*(1-.04*skl("inspire"))*(1-RP("cd"));
 const areaMul=()=>1+.1*stat("area");
 const viewR=()=>({w:VW/SC/2,h:VH/SC/2});
@@ -747,14 +748,24 @@ const escT=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;
 const fmtT=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
 function showTab(r){[["who","Who"],["rank","Rank"],["grow","Grow"]].forEach(([p,t],n)=>{document.getElementById(p+"Pane").style.display=n===r?"":"none";document.getElementById("tab"+t).className="btn sm"+(n===r?"":" gray")});if(r===1)buildRank();if(r===2)buildGrow()}
 document.getElementById("tabWho").onclick=()=>showTab(0);document.getElementById("tabRank").onclick=()=>showTab(1);document.getElementById("tabGrow").onclick=()=>showTab(2);
-let growId=null,growSure=null;
+let growId=null,growNode=null;
 function buildGrow(msg){const p=document.getElementById("growPane");if(!PA){p.innerHTML="";return}
  const L=PA.SV.list();if(!L.length){p.innerHTML='<p class="muted">還沒有建立角色的冒險者。</p>';return}
- if(!L.some(x=>x.s.id===growId))growId=L[0].s.id;const x=L.find(x=>x.s.id===growId),N=PA.SV.nodes(),nd=PA.SV.node(growId);
- p.innerHTML='<div class="muted" style="margin:6px 0">用始源碎片強化自己的角色，效果只在深淵狂潮裡生效。每個人各自一棵，買了不能退。</div><select class="gsel" id="growSel">'+L.map(y=>'<option value="'+escT(y.s.id)+'"'+(y.s.id===growId?" selected":"")+'>'+(y.s.no?escT(y.s.no)+" ":"")+escT(y.s.name)+'（'+escT(y.s.cls)+'）</option>').join("")+'</select>　<b style="color:#d8b4ff">◆ 始源碎片 '+x.shard+'</b>'+(msg?'<div style="color:#ffd98a;margin-top:6px">'+escT(msg)+'</div>':'')+
-  N.map(n=>{const lv=nd[n.k]||0,mx=n.cost.length,c=n.cost[lv];return'<div class="nrow"><div class="nm"><b>'+n.ic+" "+escT(n.n)+'</b><div>'+escT(n.d)+'</div></div><span class="pip">'+"●".repeat(lv)+"○".repeat(mx-lv)+'</span>'+(lv>=mx?'<button class="btn gray sm" disabled>已滿</button>':'<button class="btn sm'+(x.shard<c?" gray":"")+'" data-n="'+n.k+'">'+(growSure===n.k?"再按一次確認":"升級 ◆"+c)+'</button>')+'</div>'}).join("");
- document.getElementById("growSel").onchange=e=>{growId=e.target.value;growSure=null;buildGrow()};
- p.querySelectorAll("button[data-n]").forEach(b=>b.onclick=()=>{const k=b.dataset.n;if(growSure!==k){growSure=k;buildGrow();return}growSure=null;const r=PA.SV.nodeBuy(growId,k);buildGrow(r.msg)})}
+ if(!L.some(x=>x.s.id===growId))growId=L[0].s.id;const x=L.find(x=>x.s.id===growId),N=PA.SV.nodes(),nd=PA.SV.node(growId),by={};N.forEach(n=>by[n.k+n.lv]=n);
+ const own=n=>(nd[n.k]||0)>=n.lv,can=n=>!own(n)&&(nd[n.k]||0)===n.lv-1&&n.req.every(([k,l])=>(nd[k]||0)>=l),multi=n=>!!by[n.k+2],nm=n=>n.n+(multi(n)?" "+n.lv+" 級":"");
+ let g='<svg class="tree" viewBox="0 0 690 580">',spent=0,total=0;
+ for(const n of N){total+=n.cost;if(own(n))spent+=n.cost;const ps=(n.lv>1?[by[n.k+(n.lv-1)]]:[]).concat(n.req.map(([k,l])=>by[k+l]));if(!ps.length)ps.push({x:340,y:535});
+  for(const q of ps)g+='<line x1="'+q.x+'" y1="'+q.y+'" x2="'+n.x+'" y2="'+n.y+'"'+(own(n)?' class="on"':'')+'/>'}
+ g+='<circle cx="340" cy="535" r="26" fill="#2f5a34" stroke="#9fe08a" stroke-width="3"/><text class="ic" x="340" y="542">🌳</text>';
+ for(const n of N){const id=n.k+n.lv;g+='<g class="nd '+(own(n)?"own":can(n)?"can":"lock")+(growNode===id?" sel":"")+'" data-id="'+id+'"><circle cx="'+n.x+'" cy="'+n.y+'" r="24"/><text class="ic" x="'+n.x+'" y="'+(n.y+7)+'">'+n.ic+'</text><text x="'+n.x+'" y="'+(n.y+40)+'">'+(own(n)?"✓":"◆"+n.cost)+'</text></g>'}
+ for(const n of N)if(n.lv===1&&n.req.length===0)g+='<text class="cn" x="'+n.x+'" y="'+(n.y+58)+'">'+escT(n.n)+'</text>';
+ g+='</svg>';const s=growNode&&by[growNode];let info='<div class="nm"><b>點一顆節點看說明</b><div>亮框＝現在可以解鎖；金色＝已解鎖；暗的＝要先解鎖連過來的節點。越上面、越旁邊的節點越強，也越貴。</div></div>';
+ if(s){const need=(s.lv>1&&!own(by[s.k+(s.lv-1)])?[nm(by[s.k+(s.lv-1)])]:[]).concat(s.req.filter(([k,l])=>(nd[k]||0)<l).map(([k,l])=>nm(by[k+l])));
+  info='<div class="nm"><b>'+s.ic+" "+escT(nm(s))+'</b><div>'+escT(s.d)+(need.length?'<br><span style="color:#ff9a8a">要先解鎖：'+escT(need.join("、"))+'</span>':'')+'</div></div>'+(own(s)?'<button class="btn gray sm" disabled>已解鎖</button>':can(s)?'<button class="btn sm'+(x.shard<s.cost?" gray":"")+'" id="growBuy">解鎖 ◆'+s.cost+'</button>':'<button class="btn gray sm" disabled>未開放</button>')}
+ p.innerHTML='<div class="muted" style="margin:6px 0">用始源碎片解鎖節點，效果只在深淵狂潮裡生效。每個人各自一棵，解鎖後不能退。</div><select class="gsel" id="growSel">'+L.map(y=>'<option value="'+escT(y.s.id)+'"'+(y.s.id===growId?" selected":"")+'>'+(y.s.no?escT(y.s.no)+" ":"")+escT(y.s.name)+'（'+escT(y.s.cls)+'）</option>').join("")+'</select>　<b style="color:#d8b4ff">◆ 始源碎片 '+x.shard+'</b>　<span class="muted">已投入 '+spent+' / '+total+'</span>'+(msg?'<div style="color:#ffd98a;margin-top:6px">'+escT(msg)+'</div>':'')+'<div class="treewrap">'+g+'</div><div class="ninfo">'+info+'</div>';
+ document.getElementById("growSel").onchange=e=>{growId=e.target.value;growNode=null;buildGrow()};
+ p.querySelectorAll(".nd").forEach(el=>el.onclick=()=>{growNode=el.dataset.id;buildGrow()});
+ const bb=document.getElementById("growBuy");if(bb)bb.onclick=()=>{const r=PA.SV.nodeBuy(growId,s.k,s.lv);buildGrow(r.msg)}}
 function buildClassPicker(){const g=document.getElementById("clsgrid");g.innerHTML="";
  if(!PA){g.innerHTML='<p class="muted" style="grid-column:1/-1">請從遊戲裡「聖塔廣場 → 無盡之塔 → 深淵狂潮」進入。</p>';return}
  const cf=PA.SV.cfg();document.getElementById("rewardTxt").textContent="獎勵：每撐過 1 分鐘得 "+cf.per+" 片始源碎片、擊破全部 12 位 Boss 再 +"+cf.win+"（每人每天最多 "+cf.cap+" 片）。";

@@ -10189,27 +10189,29 @@ window.COOP={CO,coLeft,coValid};
    放在 coop.js 之後（最後載入的覆蓋層）。 */
 {
 const SVC={PER:1,WIN:5,CAP:20};
-/* V393 局外成長節點：每位學生各自一棵（S.sv.node[學生id]＝{節點代號:等級}），用始源碎片購買、不能退；整棵點滿 310 片。效果寫在 sv.html 的 newGame（G.nd）。 */
-const SVN=[
-  {k:"hp",ic:"❤",n:"體魄",d:"生命上限 +8%／級",cost:[4,6,9,12,16]},
-  {k:"dmg",ic:"⚔",n:"力量",d:"所有傷害 +6%／級",cost:[4,6,9,12,16]},
-  {k:"spd",ic:"👟",n:"迅捷",d:"移動速度 +4%／級",cost:[4,6,9,12,16]},
-  {k:"mag",ic:"🧲",n:"磁力",d:"撿取範圍 +15%／級",cost:[4,6,9,12,16]},
-  {k:"xp",ic:"📖",n:"學識",d:"獲得經驗 +5%／級",cost:[4,6,9,12,16]},
-  {k:"start",ic:"🚀",n:"起步",d:"開場先選 1 次升級／級",cost:[6,10,14]},
-  {k:"reroll",ic:"🎲",n:"重抽",d:"每場可以重抽升級選項 1 次／級",cost:[5,8,12]},
-  {k:"revive",ic:"🕊",n:"不屈",d:"每場倒下時原地復活 1 次（生命 50%）",cost:[20]}];
+/* V393～V394 局外成長「探淵之樹」：每位學生各自一棵（S.sv.node[學生id]＝{代號:已解鎖到第幾級}），用始源碎片解鎖、不能退；整棵 358 片。
+   SVN＝樹上每一顆節點：k 代號、lv 第幾級（同代號要照順序）、x／y 畫面位置、cost 碎片、req 另外要先有的節點 [[代號,級]]。效果寫在 sv.html 的 newGame（G.nd）。
+   V393 已買的等級照樣有效（當時沒有前置條件，不追溯）。 */
+const SVN=[];
+{const LINE=[["hp","❤","體魄","生命上限 +8%",100],["dmg","⚔","力量","所有傷害 +6%",220],["spd","👟","迅捷","移動速度 +4%",340],["mag","🧲","磁力","撿取範圍 +15%",460],["xp","📖","學識","獲得經驗 +5%",580]],C=[4,6,9,12,16];
+ for(const [k,ic,n,d,x] of LINE)for(let lv=1;lv<=5;lv++)SVN.push({k,lv,ic,n,d,x,y:520-lv*80,cost:C[lv-1],req:[]});
+ [8,12,18].forEach((c,i)=>SVN.push({k:"start",lv:i+1,ic:"🚀",n:"起步",d:"開場先選 1 次升級",x:640,y:320-i*80,cost:c,req:[["xp",i+2]]}));
+ [6,10,14].forEach((c,i)=>SVN.push({k:"reroll",lv:i+1,ic:"🎲",n:"重抽",d:"每場可以重抽升級選項 1 次",x:400,y:320-i*80,cost:c,req:[["mag",i+2]]}));
+ SVN.push({k:"revive",lv:1,ic:"🕊",n:"不屈",d:"每場倒下時原地復活 1 次（生命 50%）",x:160,y:240,cost:25,req:[["hp",3],["dmg",3]]});
+ SVN.push({k:"heart",lv:1,ic:"💠",n:"深淵之心",d:"生命上限 +15%、所有傷害 +15%",x:340,y:40,cost:30,req:[["hp",5],["dmg",5],["spd",5],["mag",5],["xp",5]]})}
 const svDay=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const svData=()=>{if(!S.sv||typeof S.sv!=="object")S.sv={};S.sv.best=S.sv.best||{};S.sv.day=S.sv.day||{};S.sv.node=S.sv.node||{};return S.sv};
 const svToday=id=>{const D=svData().day[id];return D&&D.d===svDay()?D.n:0};
 window.SV={
   cfg:()=>({per:SVC.PER,win:SVC.WIN,cap:SVC.CAP}),
   list:()=>S.students.filter(s=>s.ready&&!s.jail).map(s=>({s,best:svData().best[s.id]||null,today:svToday(s.id),shard:s.shard||0})),
-  nodes:()=>SVN.map(n=>({k:n.k,ic:n.ic,n:n.n,d:n.d,cost:n.cost.slice()})),
+  nodes:()=>SVN.map(n=>Object.assign({},n,{req:n.req.map(r=>r.slice())})),
   node:id=>Object.assign({},svData().node[id]||{}),
-  nodeBuy(id,k){const s=stu(id),n=SVN.find(x=>x.k===k);if(!s||!n)return{ok:false,msg:"找不到這個節點"};const V=svData(),nd=V.node[id]||(V.node[id]={}),lv=nd[k]||0;
-    if(lv>=n.cost.length)return{ok:false,msg:"已經升滿了"};const c=n.cost[lv];if((s.shard||0)<c)return{ok:false,msg:`始源碎片不夠（需要 ${c}，目前 ${s.shard||0}）`};
-    s.shard-=c;nd[k]=lv+1;addLog(`${s.name} 在深淵狂潮花 ${c} 片始源碎片，把「${n.n}」升到 ${lv+1} 級`);save();return{ok:true,msg:`「${n.n}」升到 ${lv+1} 級！`}},
+  nodeBuy(id,k,lv){const s=stu(id),n=SVN.find(x=>x.k===k&&x.lv===lv);if(!s||!n)return{ok:false,msg:"找不到這個節點"};const V=svData(),nd=V.node[id]||(V.node[id]={}),cur=nd[k]||0;
+    if(cur>=lv)return{ok:false,msg:"已經解鎖了"};if(cur!==lv-1)return{ok:false,msg:"要先解鎖前一級"};
+    if(!n.req.every(([a,b])=>(nd[a]||0)>=b))return{ok:false,msg:"前面的節點還沒解鎖"};
+    if((s.shard||0)<n.cost)return{ok:false,msg:`始源碎片不夠（需要 ${n.cost}，目前 ${s.shard||0}）`};
+    s.shard-=n.cost;nd[k]=lv;addLog(`${s.name} 在探淵之樹花 ${n.cost} 片始源碎片，解鎖「${n.n}${lv>1||SVN.some(x=>x.k===k&&x.lv>1)?" "+lv+" 級":""}」`);save();return{ok:true,msg:`解鎖「${n.n}」！`}},
   /* V392：指定立繪鍵 g（wm、wm2…wma7）的學生髮色版；""＝預設髮色（直接用 png）、null＝遮罩還在載入 */
   hair(s,g){try{const name=STU.hairName(s),c=STU.cache[g]||(STU.cache[g]={});if(!STU.src[g]||name===STU.orig[g]||!STU.ramps[name])return"";if(c[name])return c[name];if(!STU.pack[g]){STU.load(g);return null}return c[name]=STU.recolor(g,name)}catch(e){return""}},
   result(id,r){const s=stu(id);if(!s)return null;const V=svData(),t=Math.floor(r.t||0);
@@ -10219,7 +10221,7 @@ window.SV={
     if(best)V.best[id]=rec;
     addLog(`${s.name} 挑戰深淵狂潮：存活 ${Math.floor(t/60)} 分 ${t%60} 秒、擊倒 ${rec.k}${sh?`，獲得始源碎片 ${sh}`:""}`);
     save();return{sh,capped,best}},
-  open(){if(document.getElementById("svframe"))return;const f=document.createElement("iframe");f.id="svframe";f.src="sv.html?v=393";f.title="深淵狂潮";
+  open(){if(document.getElementById("svframe"))return;const f=document.createElement("iframe");f.id="svframe";f.src="sv.html?v=394";f.title="深淵狂潮";
     f.setAttribute("allow","fullscreen");f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300000;background:#0d0b14";
     f.onload=()=>{try{f.contentWindow.focus()}catch(e){}};document.body.appendChild(f)},
   close(){const f=document.getElementById("svframe");if(f)f.remove();render()}};
