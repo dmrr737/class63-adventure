@@ -72,7 +72,7 @@ html,body{margin:0;height:100%;background:#0d0b14;color:#f3ead8;font-family:"Not
 
 <div class="ov on" id="ovStart"><div class="box wide">
   <div class="toprow"><h1>深淵狂潮</h1><button class="btn gray sm" id="exitbtn">← 回無盡之塔</button></div>
-  <div class="muted">撐過 6 分鐘就勝利。普攻自動施放，升級時從自己職業的技能中挑選（最多 4 個）；Lv8 起在場內升階，Lv40 選擇七階路線。<br><span id="rewardTxt"></span></div>
+  <div class="muted">撐過 10 分鐘就勝利。普攻自動施放，升級時從自己職業的技能中挑選（最多 4 個）；Lv10 起在場內升階，Lv55 選擇七階路線。<br><span id="rewardTxt"></span></div>
   <div class="tabs"><button class="btn sm" id="tabWho">選擇冒險者</button><button class="btn gray sm" id="tabRank">🏆 排行榜</button></div>
   <div id="whoPane"><div class="grid6" id="clsgrid"></div></div>
   <div id="rankPane" style="display:none"></div>
@@ -197,9 +197,9 @@ const ET={
  hound:{n:"熔岩獵犬",hp:110,spd:98,dmg:16,h:60,xp:6},
  golem:{n:"結晶魔像",hp:1,spd:52,dmg:25,h:150,xp:0,boss:1}
 };
-const WAVES=[[0,["slime","bat"]],[50,["slime","bat","mushroom"]],[90,["mushroom","spider","bat"]],[140,["spider","goblin","mushroom"]],[190,["goblin","skeleton","spider"]],[240,["skeleton","wisp","emberbat"]],[290,["wisp","emberbat","hound"]],[320,["hound","skeleton","emberbat","wisp"]]];
-const BOSSES=[[150,1800],[300,5200]];
-const WIN_T=360;
+const WAVES=[[0,["slime","bat"]],[70,["slime","bat","mushroom"]],[130,["mushroom","spider","bat"]],[200,["spider","goblin","mushroom"]],[270,["goblin","skeleton","spider"]],[340,["skeleton","wisp","emberbat"]],[410,["wisp","emberbat","hound"]],[480,["hound","skeleton","emberbat","wisp"]],[550,["hound","wisp","emberbat"]]];
+const BOSSES=[[180,1800],[360,5200],[540,12000]];
+const WIN_T=600;
 
 /* ================= 素材 ================= */
 const IMG={},FLIP={};
@@ -217,8 +217,8 @@ function mkFlip(i){const c=document.createElement("canvas");c.width=i.width;c.he
 function skIcon(ic,cls){const c=document.createElement("canvas");c.width=c.height=96;if(cls)c.className=cls;if(IMG.skills)c.getContext("2d").drawImage(IMG.skills,(ic%8)*96,((ic/8)|0)*96,96,96,0,0,96,96);return c}
 function charIcon(n){const c=document.createElement("canvas");c.width=96;c.height=128;c.className="ch";const im=IMG[n];if(im){const fw=im.width/8,fh=im.height,k=Math.min(96/fw,128/fh);c.getContext("2d").drawImage(im,0,0,fw,fh,(96-fw*k)/2,128-fh*k,fw*k,fh*k)}return c}
 /* 升階：到指定等級自動換成遊戲的升階立繪（二～五階），立繪與基本立繪一樣原圖朝左 */
-/* 升階：Lv8／16／24／32 自動升二～五階；Lv40 七階由玩家選 A／B 路線。每升一階：生命上限 +12%（並回復增加量）、傷害 +8% */
-const TIERLV=[0,8,16,24,32,40],TIERN=["","二階","三階","四階","五階","七階"];
+/* 升階：Lv10／20／30／40 自動升二～五階；Lv55 七階由玩家選 A／B 路線。每升一階：生命上限 +12%（並回復增加量）、傷害 +8% */
+const TIERLV=[0,10,20,30,40,55],TIERN=["","二階","三階","四階","五階","七階"];
 const ROUTE={
  w:{a:["永恆壁壘",{dr:.2},"受到傷害 −20%"],b:["怒罰戰神",{dmg:.2},"傷害 +20%"]},
  g:{a:["萬法源流",{dmg:.2},"傷害 +20%"],b:["時之守望者",{cd:.15},"所有冷卻 −15%"]},
@@ -227,7 +227,10 @@ const ROUTE={
  a:{a:["一閃斷魂",{dmg:.2},"傷害 +20%"],b:["蝕骨毒皇",{hp:.15,spd:.15},"生命上限 +15%、移動速度 +15%"]},
  b:{a:["腐朽帝君",{dr:.2},"受到傷害 −20%"],b:["神算軍師",{spd:.25},"移動速度 +25%"]}};
 const RP=k=>(G.rp&&G.rp[k])||0;
-const curImg=()=>G.tier>=6&&G.route?G.cls.img+G.route+"7":G.tier>1?G.cls.img+G.tier:(G.hairImg&&IMG[G.hairImg]?G.hairImg:G.cls.img);
+const tierKey=()=>G.tier>=6&&G.route?G.cls.img+G.route+"7":G.tier>1?G.cls.img+G.tier:G.cls.img;
+const curImg=()=>{const k=tierKey(),h="hair_"+G.stu.id+"_"+k;return IMG[h]?h:k};
+function reqHair(){if(!PA||!G||!G.hairQ||!G.hairQ.length)return;G.hairQ=G.hairQ.filter(k=>{const n="hair_"+G.stu.id+"_"+k;if(IMG[n])return false;let u=null;try{u=PA.SV.hair(G.stu,k)}catch(e){return false}
+ if(u==="")return false;if(u&&u.indexOf("data:")===0){loadImg(u).then(i=>{if(i){IMG[n]=i;FLIP[n]=mkFlip(i)}});return false}return true})}
 function loadTiers(c){for(const t of["2","3","4","5","a7","b7"]){const n=c.img+t;if(!IMG[n])loadImg("assets/char/"+n+".png").then(i=>{if(i){IMG[n]=i;FLIP[n]=mkFlip(i)}})}}
 function tierUp(){const P=G.P,add=Math.round(P.mhp*.12);P.mhp+=add;heal(add,1);G.tdm=(G.tdm||0)+.08;burst(P.x,P.y-30,"#ffe08a",50);G.FX.push({k:"ring",x:P.x,y:P.y,r0:10,r1:140,d:.6,c:"255,220,120",w:10})}
 function checkTier(){let t=1;for(let i=1;i<TIERLV.length;i++)if(G.P.lv>=TIERLV[i])t=i+1;
@@ -263,12 +266,11 @@ function moveVec(){let x=0,y=0;
 /* ================= 遊戲狀態 ================= */
 let G=null;
 function newGame(stu){const k=CLK[stu.cls]||"w",c=Object.assign({},CL[k],{img:k+(stu.gender==="女"?"f":"m")});loadTiers(c);
- let hairImg=null;try{const u=PA&&PA.SV.hair(stu);if(u&&u.indexOf("data:")===0){hairImg="hair_"+stu.id;if(!IMG[hairImg])loadImg(u).then(i=>{if(i){IMG[hairImg]=i;FLIP[hairImg]=mkFlip(i)}})}}catch(e){}
- G={state:"play",t:0,cls:c,kills:0,stu,hairImg,
+ G={state:"play",t:0,cls:c,kills:0,stu,hairQ:["","2","3","4","5","a7","b7"].map(t=>c.img+t),hairT:0,
   P:{x:0,y:0,hp:c.hp,mhp:c.hp,spd:150*c.spd,face:1,fx:1,fy:0,inv:0,lv:1,xp:0,next:3,moving:0,shield:0,stealth:0,god:0,hasteT:0},
   basic:{lv:1,cd:.3},sk:{},ps:{},Q:[],E:[],B:[],Gm:[],Z:[],T:[],FX:[],chests:[],meats:[],L:[],eliteT:60,
   spawnAcc:0,bossIdx:0,tier:1,pendLv:0,hitFlash:0,eid:0,combo:0,comboT:0,reviveCd:0,decoy:null,spin:null,bliz:null,dom:null,tint:null};
- refreshSlots()}
+ reqHair();refreshSlots()}
 const stat=k=>(G.ps[k]||0),skl=k=>(G.sk[k]?G.sk[k].lv:0),F=L=>1+.25*(L-1);
 const dmgMul=()=>(1+(G.tdm||0))*(1+RP("dmg"))*(1+.1*stat("might"))*(1+.08*skl("elemental_enchant"))*(1+G.combo*(.02+.01*skl("assassin_combo")));
 const cdMul=()=>Math.pow(.93,stat("haste"))*(1-.04*skl("inspire"))*(1-RP("cd"));
@@ -467,13 +469,15 @@ function options(){const o=[],k=G.cls.k,nsk=Object.keys(G.sk).length,nps=Object.
   else if(nsk<MAXSK&&!(d.r==="SSR"&&G.P.lv<5))o.push([{t:"s",k:id,neu:1},RW[d.r]])}
  for(const id in PAS){const L=stat(id);if(L){if(L<PAS[id].max)o.push([{t:"p",k:id},.9])}else if(nps<MAXPS)o.push([{t:"p",k:id,neu:1},.55])}
  const pick=[];while(pick.length<3&&o.length){let s=0;for(const p of o)s+=p[1];let r=Math.random()*s,i=0;for(;i<o.length-1;i++){r-=o[i][1];if(r<=0)break}pick.push(o.splice(i,1)[0][0])}
- if(!pick.length)pick.push({t:"heal"});return pick}
+ for(const x of[{t:"inf"},{t:"mhp"},{t:"heal"}])if(pick.length<3)pick.push(x);return pick}
 function showLevelUp(){G.state="level";joy=null;const el=document.getElementById("cards");el.innerHTML="";
  document.getElementById("lvTitle").textContent="升級！ Lv "+G.P.lv+(G.pendLv>1?"（還有 "+(G.pendLv-1)+" 次）":"");
  for(const o of options()){const b=document.createElement("button");b.className="card";let ic,ti,de,tag="";
   if(o.t==="s"){const d=SK[o.k],L=skl(o.k)+1;ic=skIcon(d.ic);ti=d.n+" Lv"+L;de=L===1?d.d:d.d+"｜升級：效果 +25%"+(d.cd?"、冷卻縮短":"");b.classList.add(d.r);tag=`<span class="rar ${d.r}">${RARN[d.r]}</span>`}
   else if(o.t==="b"){const B=BASIC[G.cls.k],L=G.basic.lv+1;ic=charIcon(G.cls.img);ti="普攻・"+B.n+" Lv"+L;de=B.d[L-1];tag='<span class="rar B">普攻</span>'}
   else if(o.t==="p"){const p=PAS[o.k];ic=document.createElement("span");ic.textContent=p.ic;ti=p.n+" Lv"+(stat(o.k)+1);de=p.d;tag='<span class="rar P">能力</span>'}
+  else if(o.t==="inf"){ic=document.createElement("span");ic.textContent="🔥";ti="鬥志";de="所有傷害 +4%（可以一直選）"}
+  else if(o.t==="mhp"){ic=document.createElement("span");ic.textContent="💗";ti="體魄";de="生命上限 +10，並回復 10（可以一直選）"}
   else{ic=document.createElement("span");ic.textContent="🍖";ti="烤肉";de="回復 30 生命"}
   const icw=document.createElement("div");icw.className="ic";icw.appendChild(ic);
   const tx=document.createElement("div");tx.innerHTML="<b>"+ti+"</b>"+tag+(o.neu?'<span class="new">新！</span>':"")+'<div class="d">'+de+"</div>";
@@ -483,6 +487,8 @@ function pickOpt(o){
  if(o.t==="s"){if(G.sk[o.k])G.sk[o.k].lv++;else G.sk[o.k]={lv:1,t:.3}}
  else if(o.t==="b")G.basic.lv++;
  else if(o.t==="p"){G.ps[o.k]=stat(o.k)+1;if(o.k==="hp"){G.P.mhp+=20;heal(20,1)}}
+ else if(o.t==="inf")G.tdm=(G.tdm||0)+.04;
+ else if(o.t==="mhp"){G.P.mhp+=10;heal(10,1)}
  else heal(30);
  G.pendLv--;refreshSlots();document.getElementById("ovLevel").classList.remove("on");
  if(G.routePend)showRoute();else if(G.pendLv>0)showLevelUp();else{G.state="play";last=performance.now()}}
@@ -499,7 +505,7 @@ let toastT=0;function toast(s){G.toast=s;toastT=2.5}
 
 /* ================= 主迴圈 ================= */
 let last=performance.now();
-function step(dt){const P=G.P;G.t+=dt;
+function step(dt){const P=G.P;G.t+=dt;if(G.hairQ.length&&G.t>=G.hairT){G.hairT=G.t+1;reqHair()}
  const [mx,my]=moveVec();const sp=P.spd*(1+.08*stat("spd"))*(1+.05*skl("inspire"))*(P.hasteT>0?1.2:1)*(1+RP("spd"));
  P.x+=mx*sp*dt;P.y+=my*sp*dt;P.moving=mx||my?1:0;
  if(mx||my){P.fx=mx;P.fy=my;if(Math.abs(mx)>.15)P.face=mx>0?1:-1}
@@ -628,7 +634,7 @@ function pause(){if(G.state!=="play")return;G.state="pause";const P=G.P,lines=["
  for(const k in G.sk)lines.push("【"+RARN[SK[k].r]+"】"+SK[k].n+" Lv"+G.sk[k].lv+"：<span style='color:#b9ad9a'>"+SK[k].d+"</span>");for(const k in G.ps)lines.push(PAS[k].ic+" "+PAS[k].n+" Lv"+G.ps[k]);
  document.getElementById("pauseInfo").innerHTML=lines.join("<br>");document.getElementById("ovPause").classList.add("on")}
 function endGame(win){G.state="end";joy=null;const t=Math.floor(G.t);
- document.getElementById("endTitle").textContent=win?"勝利！撐過了 6 分鐘":"倒下了…";
+ document.getElementById("endTitle").textContent=win?"勝利！撐過了 10 分鐘":"倒下了…";
  const sk=Object.keys(G.sk).map(k=>SK[k].n+" "+G.sk[k].lv).join("、")||"（無）";
  document.getElementById("endStats").innerHTML=`<div>存活時間<br><b>${Math.floor(t/60)} 分 ${t%60} 秒</b></div><div>擊倒數<br><b>${G.kills}</b></div><div>到達等級<br><b>Lv ${G.P.lv}</b></div><div>職業<br><b>${G.route?ROUTE[G.cls.k][G.route][0]:(G.tier>1?TIERN[G.tier-1]:"")+G.cls.name}</b></div><div style="grid-column:1/3">技能：${sk}</div>`;
  let rw=null;try{if(PA)rw=PA.SV.result(G.stu.id,{t:G.t,kills:G.kills,lv:G.P.lv,win:!!win,job:(G.route?ROUTE[G.cls.k][G.route][0]:(G.tier>1?TIERN[G.tier-1]:"")+G.cls.name)})}catch(e){console.warn(e)}
@@ -647,9 +653,9 @@ function showTab(r){document.getElementById("whoPane").style.display=r?"none":""
 document.getElementById("tabWho").onclick=()=>showTab(0);document.getElementById("tabRank").onclick=()=>showTab(1);
 function buildClassPicker(){const g=document.getElementById("clsgrid");g.innerHTML="";
  if(!PA){g.innerHTML='<p class="muted" style="grid-column:1/-1">請從遊戲裡「聖塔廣場 → 無盡之塔 → 深淵狂潮」進入。</p>';return}
- const cf=PA.SV.cfg();document.getElementById("rewardTxt").textContent="獎勵：每撐過 1 分鐘得 "+cf.per+" 片始源碎片、撐滿 6 分鐘再 +"+cf.win+"（每人每天最多 "+cf.cap+" 片）。";
+ const cf=PA.SV.cfg();document.getElementById("rewardTxt").textContent="獎勵：每撐過 1 分鐘得 "+cf.per+" 片始源碎片、撐滿 10 分鐘再 +"+cf.win+"（每人每天最多 "+cf.cap+" 片）。";
  const L=PA.SV.list();if(!L.length){g.innerHTML='<p class="muted" style="grid-column:1/-1">還沒有建立角色的冒險者。</p>';return}
- for(const x of L){const s=x.s,k=(CLK[s.cls]||"w")+(s.gender==="女"?"f":"m");PA.SV.hair(s);
+ for(const x of L){const s=x.s,k=(CLK[s.cls]||"w")+(s.gender==="女"?"f":"m");
   const b=document.createElement("button");b.className="cls";b.appendChild(charIcon(k));
   const t=document.createElement("div");t.innerHTML="<b>"+(s.no?escT(s.no)+" ":"")+escT(s.name)+"</b><small>"+escT(s.cls)+(x.best?"｜最佳 "+fmtT(x.best.t)+"・擊倒 "+x.best.k:"｜還沒有紀錄")+"</small><span class='sub'>今天已得碎片 "+x.today+" / "+cf.cap+"</span>";b.appendChild(t);
   b.onclick=()=>{document.getElementById("ovStart").classList.remove("on");newGame(s);last=performance.now()};g.appendChild(b)}}
