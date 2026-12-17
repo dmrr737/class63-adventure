@@ -286,7 +286,7 @@ function newGame(stu){const k=CLK[stu.cls]||"w",c=Object.assign({},CL[k],{img:k+
  P.mhp=P.hp=Math.round(P.mhp*(1+.08*(nd.hp||0)+.15*(nd.heart||0)));P.spd*=1+.04*(nd.spd||0);G.pendLv=nd.start||0;G.reroll=nd.reroll||0;G.nrev=nd.revive||0;
  reqHair();loadBoss(0);refreshSlots()}
 const stat=k=>(G.ps[k]||0),skl=k=>(G.sk[k]?G.sk[k].lv:0),sq=k=>QL(skl(k)),F=L=>1+.25*(L-1);
-const dmgMul=()=>(1+.06*(G.nd.dmg||0)+.15*(G.nd.heart||0))*(1+(G.tdm||0))*(1+RP("dmg"))*(1+.1*stat("might"))*(1+.08*sq("elemental_enchant"))*(1+G.combo*(.02+.01*sq("assassin_combo")));
+const dmgMul=()=>(1-.003*(G.P.grey||0))*(1+.06*(G.nd.dmg||0)+.15*(G.nd.heart||0))*(1+(G.tdm||0))*(1+RP("dmg"))*(1+.1*stat("might"))*(1+.08*sq("elemental_enchant"))*(1+G.combo*(.02+.01*sq("assassin_combo")));
 const cdMul=()=>Math.pow(.93,stat("haste"))*(1-.04*sq("inspire"))*(1-RP("cd"));
 const areaMul=()=>1+.1*stat("area");
 const viewR=()=>({w:VW/SC/2,h:VH/SC/2});
@@ -295,7 +295,6 @@ function randVis(){const a=visible();return a.length?a[(Math.random()*a.length)|
 function strongest(){let b=null;for(const e of visible())if(!b||e.hp>b.hp)b=e;return b}
 
 /* ================= 敵人 ================= */
-function curWave(){let w=WAVES[0][1];for(const [t,l] of WAVES)if(G.t>=t)w=l;return w}
 function spawnEnemy(type,hpMul,boss){
  const a=Math.random()*Math.PI*2,R=Math.hypot(VW,VH)/SC/2+60,d=ET[type],P=G.P;
  const e={id:G.eid++,type,x:P.x+Math.cos(a)*R,y:P.y+Math.sin(a)*R,hp:d.hp*hpMul,mhp:d.hp*hpMul,spd:d.spd*(.9+Math.random()*.2),dmg:d.dmg,r:d.h*.32,h:d.h,kx:0,ky:0,flash:0,slow:0,stun:0,mark:0,vuln:0,dots:[],boss:!!boss,ph:Math.random()*8,wa:Math.random()*6.28};
@@ -303,6 +302,56 @@ function spawnEnemy(type,hpMul,boss){
  G.E.push(e);return e}
 /* ===== V393 Boss 輪替：每 BOSS_T 秒一位，第一～十二關的 Boss 依序出場（圖直接讀 assets/enemy/），打完 12 位後無盡循環；沒打倒就留在場上疊加 ===== */
 const BOSS_T=100;
+/* ===== V397 各關小怪：第一～十二關的小怪依序登場（每 100 秒換一關，和 Boss 同步；12 關後循環並繼續變強），能力改成適合這個模式的版本 =====
+   M(鍵＝assets/enemy 的檔名, 名稱, 類型, 能力, 其他)；類型：n 一般、t 坦克、a 快攻、s 射手、h 治療、b 自爆
+   能力 ab：dash 衝刺、shot 射擊、aoe 預警圈、heal 治療同伴、buff 強化同伴、boom 自爆、blink 瞬移、hide 潛行、thorn 反傷圈
+   fx＝射擊／爆炸命中的效果、cf＝碰到玩家的效果：burn 燃燒、conf 錯亂、slow 緩慢、weak 灰化（傷害下降）、mark 標記（受傷 +30%）、seal 封印（技能停 2 秒）、drowsy 睏倦、dry 乾涸（技能冷卻 +1.2 秒）、kb 擊退 */
+const RM={n:[1,1,1,54,3],t:[2.4,.7,1.2,68,1.5],a:[.7,1.45,1,50,2],s:[.8,.85,.9,54,1.2],h:[.9,.8,.6,54,.6],b:[.45,1.6,1,44,1]};
+const STG=[[],[],[],[],[],[],[],[],[],[],[],[]],STGN=["水晶洞窟","沼澤","熔爐","灰燼","心靈病院","裂隙","學院","蝕月","惡鬼海","伊耶利波利","思想殿","終焉之墓"];
+function M(si,k,n,role,ab,o){const r=RM[role];ET[k]=Object.assign({n,hp:Math.max(5,Math.round(11*Math.pow(1.36,si)*r[0])),spd:60*r[1],dmg:(6+1.5*si)*r[2],h:r[3],xp:(1+Math.floor(si*.6))*(role==="t"?2:1),ab,role,si,w:r[4]},o||{});if(!(o&&o.child))STG[si].push(k)}
+M(0,"slime","苔蘚史萊姆","n");M(0,"bat","洞窟蝙蝠","a","dash",{fly:1});M(0,"mushroom","發光蘑菇","h","heal");M(0,"spider","洞窟蜘蛛","a","dash");M(0,"goblin","盜寶地精","s","shot",{bc:"#b5ad9e"});M(0,"mage","水晶術士","s","aoe",{hc:"140,200,255"});M(0,"skeleton","骷髏兵","t");
+M(1,"toad","毒沼蛙","s","shot",{fx:"burn",bc:"#8fe36b"});M(1,"croc","沼澤鱷魚","t","dash");M(1,"shaman","蛙人巫醫","h","heal");M(1,"wisp","沼澤鬼火","s","shot",{n2:3,fly:1,bc:"#9fe8ff"});M(1,"mudimp","泥巴猴","s","shot",{fx:"slow",bc:"#a0764a"});M(1,"vine","絞殺藤","a","aoe",{fx:"slow",ar:50,hc:"120,200,90"});M(1,"rotroot","腐根樹妖","t");
+M(2,"lavaslime","熔岩史萊姆","n","",{cf:"burn"});M(2,"emberbat","炎羽蝙蝠","a","dash",{cf:"burn",fly:1});M(2,"hound","熔爐獵犬","a","dash",{cf:"burn"});M(2,"runegolem","焰紋傀儡","t");M(2,"acolyte","祭火侍從","h","heal");M(2,"zealot","焚身信徒","b","boom",{fx:"burn"});M(2,"guard","祭司院衛士","t");M(2,"drainer","日晷祭獻者","s","buff");
+M(3,"ashlizard","灰燼蜥蜴","n","",{cf:"weak"});M(3,"ashsprite","灰燼小靈","a","dash",{cf:"weak"});M(3,"ashbird","殘燼火鳥","s","shot",{fx:"weak",n2:2,fly:1,bc:"#c9c2b8"});M(3,"ashpriest","灰燼祭靈","h","heal");M(3,"ashgolem","灰燼巨像","t","",{cf:"weak"});M(3,"ashbomber","熄火者","b","boom",{fx:"weak"});
+M(4,"lostpatient","失魂病患","a","dash");M(4,"nun","囈語修女","h","heal");M(4,"physician","探思醫師","s","aoe",{fx:"conf",hc:"190,130,255"});M(4,"puppet","瘋癲傀儡","b","boom",{fx:"conf"});M(4,"bound","遭縛者","t","",{cf:"conf"});M(4,"warden","噤聲看守","s","shot",{fx:"seal",bc:"#d8d0c0"});M(4,"oathbreaker","棄誓者","s","shot",{bs:330});
+M(5,"stray","迷途異客","t");M(5,"bud","增生肉芽","n","",{split:"bud_child"});M(5,"bud_child","幼芽","a","",{child:1,h:36});M(5,"walker","錯位行者","a","blink");M(5,"lcrystal","左旋晶","s","shot",{bc:"#7fb8ff"});M(5,"rcrystal","右旋晶","h","heal");M(5,"prism","對稱晶像","s","aoe",{hc:"230,216,255"});M(5,"mirror","鏡界獵手","s","shot",{n2:3,wild:1,bc:"#7fc6e8"});M(5,"worm","虛數蠕蟲","b","boom",{fx:"slow"});
+M(6,"gearguard","齒輪衛兵","t");M(6,"rogue","失格學員","s","shot",{n2:3,wild:1,bc:"#8a7fd0"});M(6,"crossbow","機關弩手","s","shot",{fx:"mark",bs:320,bc:"#ffcf6b"});M(6,"ringpriest","祭司環信徒","h","heal");M(6,"doll","殘句傀儡","b","boom",{ar:55});M(6,"cogturret","齒輪砲台","t","shot",{rg:9999,spd:14,cd:2.2,bc:"#ffcf6b"});
+M(7,"moonpup","蝕月狼崽","n","dash");M(7,"gravwraith","引力亂魄","a","",{leech:1});M(7,"moonsprite","失語月精靈","s","shot",{fx:"dry",bc:"#c9d4ff"});M(7,"moonpriest","虛月祝禱者","h","heal");M(7,"tideshadow","潮汐獵影","s","shot",{fx:"mark",bc:"#7fc6e8"});M(7,"moonshard","自爆殘月","b","boom");
+M(8,"deadsailor9","不死水手","t","",{cf:"kb"});M(8,"siren9","幽海賽壬","s","shot",{fx:"conf",fly:1,bc:"#3aa8a0"});M(8,"shipwisp9","鬼船幽光","h","heal",{haste:1,fly:1});M(8,"raider9","遠洋劫掠者","s","shot",{fx:"mark",bc:"#5a8f7a"});M(8,"swordfish9","食人劍旗魚","a","dash",{cf:"burn",fly:1});M(8,"clawcrab9","巨螯魔蟹","b","boom",{fx:"slow"});
+M(9,"shardsoul10","碎魄者","t");M(9,"converter10","轉化者","s","shot",{n2:2,bc:"#c8c2b0"});M(9,"blessed10","祝福者","h","heal");M(9,"outcast10","離群者","a","hide");M(9,"seeker10","追尋者","s","shot",{bs:300,bc:"#b08a8a"});M(9,"cursecore10","詛咒之核","t","aoe",{fx:"mark",spd:26,ar:80,rg:9999,hc:"190,90,255"});
+M(10,"dreamwalker11","夢行者","t","",{cf:"drowsy"});M(10,"obsessed11","執迷者","s","shot",{bc:"#8e96c8"});M(10,"insomniac11","失眠者","s","shot",{fx:"drowsy",bc:"#b9a6ff"});M(10,"startler11","驚夢者","a","dash");M(10,"dreamkeeper11","守夢人","h","heal",{arm:1});M(10,"murmur11","呢喃碎片","b","boom",{fx:"drowsy"});
+M(11,"gravekeeper12","守墓者","t","thorn");M(11,"stonereader12","譯石官","s","shot",{fx:"seal",bc:"#5f7378"});M(11,"pursuer12","譯石會之影","s","shot",{low:1,bs:300,bc:"#d8b45c"});M(11,"masquerader12","譯石模仿者","a","dash");M(11,"tombpriest12","舊世教友","h","heal");M(11,"offering12","神褪殘魄","n","",{dheal:1});
+function loadMob(k){if(!IMG[k]&&!IMG["_l"+k]){IMG["_l"+k]=1;loadImg("assets/enemy/"+k+".png").then(im=>{if(im){IMG[k]=im;FLIP[k]=mkFlip(im)}else IMG["_l"+k]=0})}}
+function stgPrep(si){for(const j of[si,si+1])for(const k of STG[j%12]){loadMob(k);if(ET[k].split)loadMob(ET[k].split)}
+ const old=STG[(si+10)%12];for(const k of old){if(NAMES.includes(k)||G.E.some(e=>e.type===k&&e.hp>0))continue;delete IMG[k];delete FLIP[k];IMG["_l"+k]=0}}
+function curWave(){const si=Math.floor(G.t/BOSS_T);if(si!==G.si){G.si=si;stgPrep(si);if(si>0)toast("第 "+(si%12+1)+" 關「"+STGN[si%12]+"」的怪物來襲！"+(si>=12?"（第 "+(Math.floor(si/12)+1)+" 輪）":""))}
+ let l=STG[si%12].filter(k=>IMG[k]);if(!l.length)l=STG[(si+11)%12].filter(k=>IMG[k]);if(!l.length)l=["slime"];return l}
+function pickMob(l){let s=0;for(const k of l)s+=ET[k].w;let r=Math.random()*s;for(const k of l){r-=ET[k].w;if(r<=0)return k}return l[0]}
+function spawnMob(type,hpMul){const e=spawnEnemy(type,hpMul),L=Math.floor(G.t/BOSS_T/12);if(L>0){e.hp=e.mhp=e.hp*Math.pow(40,L);e.dmg+=18*L}e.cd=1+Math.random()*2.5;return e}
+function fxP(k,pw){const P=G.P;if(!k)return;
+ if(k==="burn"){P.burnD=Math.max(P.burn>0?P.burnD||0:0,pw*.3);P.burn=3}
+ else if(k==="conf"){if(!(P.ccI>0)){P.conf=Math.max(P.conf||0,1.2);P.ccI=5}}
+ else if(k==="slow")P.slowT=Math.max(P.slowT||0,1.5);
+ else if(k==="weak")P.grey=Math.min(100,(P.grey||0)+12);
+ else if(k==="mark")P.markT=4;
+ else if(k==="seal"){if(!(P.ccS>0)){P.seal=2;P.ccS=6}}
+ else if(k==="drowsy"){P.drowsy=(P.drowsy||0)+35;P.dzH=3;if(P.drowsy>=100){P.drowsy=0;P.sleep=1.5;toast("睡著了…")}}
+ else if(k==="dry"){for(const s in G.sk)G.sk[s].t+=1.2;addText(P.x,P.y-74,"乾涸","#c9d4ff")}
+ else if(k==="kb"){const a=Math.random()*6.28;P.x+=Math.cos(a)*50;P.y+=Math.sin(a)*50}}
+function mobTok(){if(G.tok>=1){G.tok--;return 1}return 0}
+function mobAI(e,dt,dx,dy,l){const d=ET[e.type],P=G.P,dm=e.dmg*(1+G.t/600)*(e.emp>0?1.3:1),on=l<520,fx=d.fx?p=>fxP(d.fx,dm):0;e.cd-=dt;const go=e.cd<=0&&on;
+ switch(d.ab){
+ case"shot":if(go){if(mobTok()){e.cd=d.cd||3.2;const n=d.n2||1,a=Math.atan2(P.y-e.y,P.x-e.x),m=d.low&&P.hp<P.mhp*.5?1.5:1;for(let i=0;i<n;i++)eb(e.x,e.y-e.h*.3,a+(i-(n-1)/2)*.24+(d.wild?(Math.random()-.5)*.7:0),d.bs||210,dm*.8*m,{c:d.bc||"#ffb070",r:7,life:3.6,fx})}else e.cd=.4}return l<(d.rg||250)?0:1;
+ case"aoe":if(go){if(mobTok()){e.cd=d.cd||4;hz(P.x+(Math.random()-.5)*70,P.y+(Math.random()-.5)*70,d.ar||62,1,dm,{c:d.hc||"200,120,255",fx})}else e.cd=.4}return l<(d.rg||280)?0:1;
+ case"heal":if(e.cd<=0){e.cd=d.cd||4;let n=0;near(e.x,e.y,150,x=>{if(x!==e&&!x.boss&&x.hp>0&&inR(x,e.x,e.y,150)){if(x.hp<x.mhp){x.hp=Math.min(x.mhp,x.hp+x.mhp*.25);n++}if(d.arm)x.arm=3;if(d.haste)x.hst=3}});if(n&&on)G.FX.push({k:"ring",x:e.x,y:e.y,r0:20,r1:150,d:.4,c:"120,255,160",w:4})}return l<210?.3:1;
+ case"buff":if(e.cd<=0){e.cd=1;near(e.x,e.y,190,x=>{if(x!==e&&!x.boss)x.emp=1.6});if(on)G.FX.push({k:"ring",x:e.x,y:e.y,r0:30,r1:190,d:.5,c:"255,190,80",w:3})}return l<250?.3:1;
+ case"boom":if(e.fuse!==undefined){e.fuse-=dt;e.flash=.1;if(e.fuse<=0)e.hp=0;return 0}if(l<52){e.fuse=.6;hz(e.x,e.y,d.ar||75,.6,dm*2,{c:"255,140,60",fx})}return 1;
+ case"dash":if(e.ds>0){e.ds-=dt;return 3.2}if(e.tl>0){e.tl-=dt;e.flash=.1;if(e.tl<=0)e.ds=.45;return 0}if(e.cd<=0&&l<300&&l>70){e.cd=d.cd||4;e.tl=.4}return 1;
+ case"blink":if(go&&l>130){e.cd=5;G.FX.push({k:"ring",x:e.x,y:e.y,r0:30,r1:6,d:.25,c:"165,139,216",w:4});const a=Math.random()*6.28;e.x=P.x+Math.cos(a)*95;e.y=P.y+Math.sin(a)*95;e.stun=.55;G.FX.push({k:"ring",x:e.x,y:e.y,r0:6,r1:34,d:.3,c:"165,139,216",w:4})}return 1;
+ case"hide":if(!e.rev){e.hid=1;if(l<150){e.rev=1;e.hid=0;e.ds=.5;e.amb=1}}if(e.ds>0){e.ds-=dt;return 3}return 1;
+ case"thorn":if(e.cd<=0){e.cd=1.2;if(on)G.FX.push({k:"ring",x:e.x,y:e.y,r0:20,r1:78,d:.3,c:"170,170,150",w:3});if(l<78)hitP(dm*.5)}return 1}
+ return 1}
+
 const BD=[
  {k:"crystal_guardian",n:"水晶守衛者",h:150,spd:46,tip:"會射出水晶"},
  {k:"rot_king",n:"枯澤古樹王",h:165,spd:34,tip:"腳下會冒出樹根，踩到會變慢"},
@@ -365,7 +414,7 @@ function updateHostile(dt){const P=G.P;
  G.HZ=G.HZ.filter(h=>h.t<h.tel+.1);
  if(P.ring){P.ring.t-=dt;if(G.KEYS.some(k=>Math.hypot(k.x-P.x,k.y-P.y)<34)){P.ring=null;G.KEYS=[];toast("解環成功！")}
   else if(P.ring.t<=0){const d=P.ring.dm;P.ring=null;G.KEYS=[];if(P.god<=0){P.inv=0;hurtPlayer(d)}}}
- if(G.dreamT>0){G.dreamT-=dt;P.drowsy=Math.max(0,(P.drowsy||0)+(P.moving?-14:35)*dt);if(P.drowsy>=100){P.drowsy=0;P.sleep=2;toast("睡著了…")}}else if(P.drowsy)P.drowsy=Math.max(0,P.drowsy-40*dt)}
+ if(G.dreamT>0){G.dreamT-=dt;P.drowsy=Math.max(0,(P.drowsy||0)+(P.moving?-14:35)*dt);if(P.drowsy>=100){P.drowsy=0;P.sleep=2;toast("睡著了…")}}else if(P.drowsy)P.drowsy=Math.max(0,P.drowsy-(P.dzH>0?5:40)*dt)}
 function shadeImg(n,flip){const k="shade_"+n;if(!IMG[k]&&IMG[n]){for(const [src,dst] of[[IMG[n],IMG],[FLIP[n],FLIP]]){const c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");x.drawImage(src,0,0);x.globalCompositeOperation="source-atop";x.fillStyle="rgba(24,12,48,.78)";x.fillRect(0,0,c.width,c.height);dst[k]=c}}return IMG[k]?k:null}
 function drawE(e,fr,yy,alpha,ts){const d=ET[e.type],P=G.P;
  if(!d.shape){if(IMG[e.type])drawSheet(e.type,fr,e.x,yy,e.h,e.face>0,alpha);else{ctx.fillStyle="#c0392b";circ(e.x,e.y,e.r,1)}return}
@@ -385,14 +434,18 @@ function drawHostileTop(ts,P){
  ctx.textAlign="center";ctx.font="bold 15px sans-serif";let y=P.y-66;
  if(P.ring){ctx.strokeStyle="#ffd34d";ctx.lineWidth=4;circ(P.x,P.y,30+Math.sin(ts*10)*2);ctx.fillStyle="#ffd34d";ctx.fillText("竊靈環 "+Math.ceil(P.ring.t),P.x,y);y-=18}
  if(P.conf>0){ctx.fillStyle="#c08bff";ctx.fillText("錯亂",P.x,y);y-=18}
+ if(P.burn>0){ctx.fillStyle="#ff9a40";ctx.fillText("燃燒",P.x,y);y-=18}
+ if(P.markT>0){ctx.fillStyle="#ffd34d";ctx.fillText("標記",P.x,y);y-=18}
+ if(P.seal>0){ctx.fillStyle="#d8d0c0";ctx.fillText("封印",P.x,y);y-=18}
+ if(P.grey>=10){ctx.fillStyle="#c9c2b8";ctx.fillText("灰化 −"+Math.round(P.grey*.3)+"%",P.x,y);y-=18}
  if(P.slowT>0){ctx.fillStyle="#7fd6c9";ctx.fillText("緩慢",P.x,y);y-=18}
  if(P.sleep>0){ctx.fillStyle="#b9a6ff";ctx.fillText("Zzz…",P.x,y);y-=18}
  if(P.drowsy>0){ctx.fillStyle="#000a";ctx.fillRect(P.x-24,y-8,48,6);ctx.fillStyle="#b9a6ff";ctx.fillRect(P.x-24,y-8,48*Math.min(1,P.drowsy/100),6)}}
 function updateSpawns(dt){const t=G.t;
  if(t>=BOSS_T*(G.bossIdx+1)){spawnBoss(G.bossIdx);G.bossIdx++}
- const rate=.7+t/45,hpMul=1+t/170;G.spawnAcc+=rate*dt;const list=curWave();
- if(t>=G.eliteT){G.eliteT+=60;const e=spawnEnemy(list[list.length-1],hpMul*10);e.elite=1;e.h*=1.45;e.r*=1.45;e.dmg*=1.3;e.spd*=.9;toast("精英怪出現了！")}
- while(G.spawnAcc>=1){G.spawnAcc--;if(G.E.length<Math.min(240,90+t*.5))spawnEnemy(list[(Math.random()*list.length)|0],hpMul)}}
+ const rate=.8+t/40,hpMul=1+t/170;G.spawnAcc+=rate*dt;const list=curWave();G.tok=Math.min(8,(G.tok||0)+(4+t/200)*dt);
+ if(t>=G.eliteT){G.eliteT+=60;const e=spawnMob(list.find(k=>ET[k].role==="t")||list[0],hpMul*10);e.elite=1;e.h*=1.45;e.r*=1.45;e.dmg*=1.3;e.spd*=.9;toast("精英怪出現了！")}
+ while(G.spawnAcc>=1){G.spawnAcc--;if(G.E.length<Math.min(240,90+t*.5))spawnMob(pickMob(list),hpMul)}}
 const CELL=64;let GRID=new Map();
 function buildGrid(){GRID=new Map();for(const e of G.E){const k=((e.x/CELL)|0)+","+((e.y/CELL)|0);let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(e)}}
 function near(x,y,r,cb){const x0=Math.floor((x-r)/CELL),x1=Math.floor((x+r)/CELL),y0=Math.floor((y-r)/CELL),y1=Math.floor((y+r)/CELL);
@@ -401,7 +454,7 @@ function inR(e,x,y,r){return (e.x-x)**2+(e.y-y)**2<(r+e.r)**2}
 function nearest(x,y,maxR){let best=null,bd=maxR*maxR;for(const e of G.E){if(e.hp<=0)continue;const d=(e.x-x)**2+(e.y-y)**2;if(d<bd){bd=d;best=e}}return best}
 function updateEnemies(dt){const P=G.P,D=G.decoy;
  for(const e of G.E){if(e.hp<=0)continue;
-  if(e.flash>0)e.flash-=dt;if(e.mark>0)e.mark-=dt;if(e.vuln>0)e.vuln-=dt;if(e.slow>0)e.slow-=dt;
+  if(e.flash>0)e.flash-=dt;if(e.emp>0)e.emp-=dt;if(e.arm>0)e.arm-=dt;if(e.hst>0)e.hst-=dt;if(e.mark>0)e.mark-=dt;if(e.vuln>0)e.vuln-=dt;if(e.slow>0)e.slow-=dt;
   if(e.dots.length){for(const d of e.dots){d.t-=dt;d.a+=dt;if(d.a>=.5){d.a-=.5;hitEnemy(e,d.dps*.5,{dot:d.c})}}e.dots=e.dots.filter(d=>d.t>0);if(e.hp<=0)continue}
   if(e.stun>0){e.stun-=dt;e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=.86;e.ky*=.86;continue}
   let tx=P.x,ty=P.y;
@@ -411,17 +464,18 @@ function updateEnemies(dt){const P=G.P,D=G.decoy;
   let sp=e.spd*(e.slow>0?(e.slowK||.6):1);
   if(e.fixed){minionAI(e,dt,dx,dy);continue}
   if(e.boss){const r=bossAI(e,dt,dx,dy,l);if(r){sp=r[0]*(e.slow>0?(e.slowK||.6):1);dx=r[1];dy=r[2]}}
+  else if(ET[e.type].ab)sp*=mobAI(e,dt,dx,dy,Math.hypot(P.x-e.x,P.y-e.y));if(e.hst>0)sp*=1.3;if(e.hp<=0)continue;
   e.x+=(dx*sp+e.kx)*dt;e.y+=(dy*sp+e.ky)*dt;e.kx*=.86;e.ky*=.86;e.face=dx>0?1:-1;
   const lp=Math.hypot(P.x-e.x,P.y-e.y);
   if(lp>Math.hypot(VW,VH)/SC*1.1&&!e.boss){const a=Math.random()*Math.PI*2,R=Math.hypot(VW,VH)/SC/2+60;e.x=P.x+Math.cos(a)*R;e.y=P.y+Math.sin(a)*R}
   if(D&&!e.boss&&Math.hypot(D.x-e.x,D.y-e.y)<e.r+14){D.hp-=e.dmg*dt*2}
-  if(lp<e.r+16&&P.stealth<=0){if(P.god>0){if(sq("iron_fortress")&&!e.reflT){e.reflT=.5;hitEnemy(e,25*F(sq("iron_fortress")),{kb:420})}}else if(P.inv<=0)hurtPlayer(e.dmg*.65*(1+G.t/600))}
+  if(lp<e.r+16&&P.stealth<=0){if(P.god>0){if(sq("iron_fortress")&&!e.reflT){e.reflT=.5;hitEnemy(e,25*F(sq("iron_fortress")),{kb:420})}}else if(P.inv<=0){const q=ET[e.type];hurtPlayer(e.dmg*.65*(1+G.t/600)*(e.emp>0?1.3:1)*(e.amb?1.8:1));e.amb=0;if(q.cf)fxP(q.cf,e.dmg*(1+G.t/600));if(q.leech)e.hp=Math.min(e.mhp,e.hp+e.mhp*.3)}}
   if(e.reflT>0)e.reflT-=dt;
  }
  buildGrid();
  for(const e of G.E){if(e.hp<=0||e.boss||e.fixed)continue;near(e.x,e.y,e.r*2,o=>{if(o===e||o.boss||o.fixed)return;const dx=e.x-o.x,dy=e.y-o.y,d=Math.hypot(dx,dy),m=e.r+o.r;if(d>0&&d<m){const p=(m-d)*.25;e.x+=dx/d*p;e.y+=dy/d*p}})}
  G.E=G.E.filter(e=>e.hp>0)}
-function hurtPlayer(d){const P=G.P;d*=1-RP("dr");
+function hurtPlayer(d){const P=G.P;d*=1-RP("dr");if(P.markT>0)d*=1.3;
  if(P.shield>0){const a=Math.min(P.shield,d);P.shield-=a;d-=a;addText(P.x,P.y-60,"護盾","#8fd3ff")}
  P.inv=.7;G.hitFlash=d>0?.25:0;
  if(sq("last_stand")&&d>0){const L=sq("last_stand"),dm=(25+3*d)*F(L);G.FX.push({k:"ring",x:P.x,y:P.y,r0:20,r1:150*areaMul(),d:.35,c:"255,120,60"});near(P.x,P.y,150*areaMul(),e=>{if(inR(e,P.x,P.y,150*areaMul()))hitEnemy(e,dm,{kb:260})})}
@@ -431,7 +485,7 @@ function hitEnemy(e,d,o={}){
  if(e.hp<=0)return;let crit=false;
  if(o.crit&&Math.random()<o.crit){d*=o.cm||2;crit=true}
  if(o.always){d*=o.cm||2;crit=true}
- d*=dmgMul();if(e.shielded)d*=.5;
+ d*=dmgMul();if(e.shielded)d*=.5;if(e.arm>0)d*=.6;
  if(e.mark>0)d*=1.15+.05*sq("hunter_sense");
  if(e.vuln>0)d*=1+e.vuln2;
  if(sq("execute")&&e.hp<e.mhp*.3&&e.boss)d*=1.5;
@@ -444,7 +498,9 @@ function hitEnemy(e,d,o={}){
  else addText(e.x,e.y-e.h*.6,Math.round(d),crit?"#ffd34d":"#fff",crit);
  if(e.hp<=0)killEnemy(e)}
 function addDot(e,dps,t,c){const d=e.dots.find(x=>x.c===c);if(d){d.t=Math.max(d.t,t);d.dps=Math.max(d.dps,dps)}else e.dots.push({dps,t,a:0,c})}
-function killEnemy(e){G.kills++;
+function killEnemy(e){G.kills++;{const q=ET[e.type];
+  if(q.split)for(let i=0;i<2;i++){const c=spawnMob(q.split,1);c.x=e.x+(i?16:-16);c.y=e.y;c.hp=c.mhp=e.mhp*.3;c.dmg=e.dmg*.7;c.kx=(i?1:-1)*160}
+  if(q.dheal){G.FX.push({k:"ring",x:e.x,y:e.y,r0:10,r1:140,d:.4,c:"154,163,155",w:4});near(e.x,e.y,140,x=>{if(x!==e&&!x.boss&&x.hp>0&&inR(x,e.x,e.y,140))x.hp=Math.min(x.mhp,x.hp+x.mhp*.4)})}}
  if(sq("assassin_combo")){G.combo=Math.min(10,G.combo+1);G.comboT=2}
  if(e.boss){const r=e.seq>=4?"SSR":"SR";G.chests.push({x:e.x,y:e.y,r});burst(e.x,e.y,"#8fd3ff",40);
   if(!G.E.some(x=>x!==e&&x.boss&&x.seq===e.seq&&x.hp>0)){G.bdone++;toast("擊破「"+ET[e.type].n+"」！掉出"+(r==="SSR"?"傳說":"史詩")+"寶箱");if(G.bdone===12){G.cleared=1;toast("🎉 12 位 Boss 全數擊破！通關，接下來是無盡循環")}}return}
@@ -523,7 +579,7 @@ const FIRE={
 };
 function cdOf(k,L){return SK[k].cd*(SK[k].r==="SSR"?Math.max(.7,1-.04*(L-1)):Math.max(.75,1-.05*(L-1)))}
 function useSkills(dt){
- for(const k in G.sk){const s=G.sk[k],d=SK[k];if(!d.cd)continue;s.t-=dt;if(s.t<=0){const ok=FIRE[k](QL(s.lv),F(s.lv));s.t=ok?cdOf(k,s.lv)*cdMul():.5}}
+ if(!(G.P.seal>0))for(const k in G.sk){const s=G.sk[k],d=SK[k];if(!d.cd)continue;s.t-=dt;if(s.t<=0){const ok=FIRE[k](QL(s.lv),F(s.lv));s.t=ok?cdOf(k,s.lv)*cdMul():.5}}
  const P=G.P;
  if(G.spin){const s=G.spin;s.t-=dt;s.a+=dt*14;s.tick-=dt;if(s.tick<=0){s.tick=.2;near(P.x,P.y,s.R,e=>{if(inR(e,P.x,P.y,s.R))hitEnemy(e,s.dm,{kb:120})})}if(s.t<=0)G.spin=null}
  if(G.bliz){const b=G.bliz;b.t-=dt;b.tick-=dt;if(b.tick<=0){b.tick=.5;for(const e of visible()){hitEnemy(e,b.dm,{slow:1,slowK:.5});if(!e.boss&&Math.random()<.05)e.stun=Math.max(e.stun,1.5)}}if(b.t<=0)G.bliz=null}
@@ -635,7 +691,7 @@ function step(dt){const P=G.P;G.t+=dt;if(G.basic.sch==="leech")leechTick(dt);if(
  let [mx,my]=moveVec();if(P.conf>0){mx=-mx;my=-my}if(P.sleep>0)mx=my=0;const sp=(P.slowT>0?.55:1)*P.spd*(1+.08*stat("spd"))*(1+.05*sq("inspire"))*(P.hasteT>0?1.2:1)*(1+RP("spd"));
  P.x+=mx*sp*dt;P.y+=my*sp*dt;P.moving=mx||my?1:0;
  if(mx||my){P.fx=mx;P.fy=my;if(Math.abs(mx)>.15)P.face=mx>0?1:-1}
- for(const k of["inv","stealth","god","hasteT","conf","slowT","sleep"])if(P[k]>0)P[k]-=dt;if(G.hitFlash>0)G.hitFlash-=dt;
+ for(const k of["inv","stealth","god","hasteT","conf","slowT","sleep","burn","markT","seal","ccI","ccS","dzH"])if(P[k]>0)P[k]-=dt;if(P.grey>0)P.grey=Math.max(0,P.grey-5*dt);if(P.burn>0&&P.god<=0){P.hp-=P.burnD*dt;if(P.hp<1)P.hp=1}if(G.hitFlash>0)G.hitFlash-=dt;
  P.rg=(P.rg||0)+dt*(.3+.5*stat("regen"));if(P.rg>=1){const v=Math.floor(P.rg);P.rg-=v;P.hp=Math.min(P.mhp,P.hp+v)}
  if(G.L.length){const now=G.L.filter(x=>G.t>=x.at);G.L=G.L.filter(x=>G.t<x.at);for(const x of now)x.fn()}
  updateSpawns(dt);buildGrid();fireBasic(dt);useSkills(dt);updateBullets(dt);updateEnemies(dt);updateHostile(dt);updatePickups(dt);
@@ -698,7 +754,7 @@ function draw(ts){const P=G.P;
   const d=ET[e.type],fr=e.stun>0?((e.ph|0)%8):((ts*8+e.ph)|0)%8,yy=e.y+(d.fly&&e.stun<=0?Math.sin(ts*4+e.ph)*4:0)+e.h*.5;
   ctx.fillStyle="#0006";ctx.beginPath();ctx.ellipse(e.x,e.y+e.h*.48,e.r*.9,e.r*.3,0,0,6.28);ctx.fill();
   if(e.boss&&e.tel>0){ctx.strokeStyle="rgba(255,60,60,"+(.4+Math.sin(ts*30)*.3)+")";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(e.x,e.y);const dx=P.x-e.x,dy=P.y-e.y,l=Math.hypot(dx,dy)||1;ctx.lineTo(e.x+dx/l*260,e.y+dy/l*260);ctx.stroke()}
-  if(e.elite){ctx.shadowColor="#ffd34d";ctx.shadowBlur=18}if(e.shielded){ctx.shadowColor="#b45cff";ctx.shadowBlur=22}drawE(e,fr,yy,undefined,ts);ctx.shadowBlur=0;
+  if(e.elite){ctx.shadowColor="#ffd34d";ctx.shadowBlur=18}if(e.shielded){ctx.shadowColor="#b45cff";ctx.shadowBlur=22}if(e.emp>0){ctx.shadowColor="#ffbe50";ctx.shadowBlur=12}if(e.arm>0){ctx.shadowColor="#8fd3ff";ctx.shadowBlur=14}drawE(e,fr,yy,e.hid?.16:undefined,ts);ctx.shadowBlur=0;
   if(e.flash>0){ctx.globalCompositeOperation="lighter";drawE(e,fr,yy,.55,ts);ctx.globalCompositeOperation="source-over"}
   if(e.stun>0){ctx.fillStyle="rgba(140,200,255,.35)";ctx.fillRect(e.x-e.h*.35,yy-e.h,e.h*.7,e.h)}
   if(e.mark>0){ctx.strokeStyle="#ff3b3b";ctx.lineWidth=2;circ(e.x,yy-e.h*.5,e.r+6);ctx.beginPath();ctx.moveTo(e.x-e.r-10,yy-e.h*.5);ctx.lineTo(e.x+e.r+10,yy-e.h*.5);ctx.moveTo(e.x,yy-e.h*.5-e.r-10);ctx.lineTo(e.x,yy-e.h*.5+e.r+10);ctx.stroke()}
