@@ -10224,7 +10224,7 @@ window.SV={
     if(best)V.best[id]=rec;
     addLog(`${s.name} 挑戰深淵狂潮：存活 ${Math.floor(t/60)} 分 ${t%60} 秒、擊倒 ${rec.k}${sh?`，獲得始源碎片 ${sh}`:""}${gem?`、淵晶 ${gem}`:""}`);
     save();return{sh,capped,best,gem}},
-  open(){if(document.getElementById("svframe"))return;const f=document.createElement("iframe");f.id="svframe";f.src="sv.html?v=395";f.title="深淵狂潮";
+  open(){if(document.getElementById("svframe"))return;const f=document.createElement("iframe");f.id="svframe";f.src="sv.html?v=396";f.title="深淵狂潮";
     f.setAttribute("allow","fullscreen");f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300000;background:#0d0b14";
     f.onload=()=>{try{f.contentWindow.focus()}catch(e){}};document.body.appendChild(f)},
   close(){const f=document.getElementById("svframe");if(f)f.remove();render()}};
@@ -10233,7 +10233,7 @@ window.SV={
   if(ui.k==="tower"&&!ui.twGo&&!(S.run&&S.run.tw)){
     chapelModal("無盡之塔",`<p class="muted">要挑戰哪一種？</p><div class="svlob">
       <button class="svcard" data-act="sv-tower"><b>🗼 無盡之塔</b><span>和隊友一層一層往上爬，回合制戰鬥，取得始源碎片與限定裝備。</span></button>
-      <button class="svcard sv2" data-act="sv-open"><b>⚔ 深淵狂潮</b><span>一個人對抗怪物潮！每 100 秒一位 Boss，擊破 12 位通關，之後無盡循環。走位閃躲、選技能、場內升階。排行榜＋始源碎片（每人每天最多 ${SVC.CAP} 片）＋💠淵晶（拿來點探淵之樹）。</span></button></div>`,"tower");return}
+      <button class="svcard sv2" data-act="sv-open"><b>⚔ 深淵狂潮</b><span>一個人對抗怪物潮！每 100 秒一位 Boss，擊破 12 位通關，之後無盡循環。走位閃躲、選技能與普攻流派、場內升階。排行榜＋始源碎片（每人每天最多 ${SVC.CAP} 片）＋💠淵晶（拿來點探淵之樹）。</span></button></div>`,"tower");return}
   return _w.apply(this,arguments)}}
 {const _a=act;act=function(a,d){
   if(a==="sv-tower"){ui.twGo=1;render();return}
