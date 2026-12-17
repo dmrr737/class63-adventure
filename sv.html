@@ -736,7 +736,7 @@ function endGame(win){G.state="end";joy=null;const t=Math.floor(G.t);
  const sk=Object.keys(G.sk).map(k=>SK[k].n+" "+G.sk[k].lv).join("、")||"（無）";
  document.getElementById("endStats").innerHTML=`<div>存活時間<br><b>${Math.floor(t/60)} 分 ${t%60} 秒</b></div><div>擊倒數<br><b>${G.kills}</b>（Boss ${G.bdone} 位）</div><div>到達等級<br><b>Lv ${G.P.lv}</b></div><div>職業<br><b>${G.route?ROUTE[G.cls.k][G.route][0]:(G.tier>1?TIERN[G.tier-1]:"")+G.cls.name}</b></div><div style="grid-column:1/3">技能：${sk}</div>`;
  let rw=null;try{if(PA)rw=PA.SV.result(G.stu.id,{t:G.t,kills:G.kills,lv:G.P.lv,win:!!win,boss:G.bdone,job:(G.route?ROUTE[G.cls.k][G.route][0]:(G.tier>1?TIERN[G.tier-1]:"")+G.cls.name)})}catch(e){console.warn(e)}
- document.getElementById("endReward").innerHTML=rw?("◆ 獲得始源碎片 "+rw.sh+(rw.capped?"（今天的上限已滿）":"")+(rw.best?"<br>🏆 刷新個人最佳紀錄！":"")):"";
+ document.getElementById("endReward").innerHTML=rw?("💠 獲得淵晶 "+(rw.gem||0)+"<br>◆ 獲得始源碎片 "+rw.sh+(rw.capped?"（今天的上限已滿）":"")+(rw.best?"<br>🏆 刷新個人最佳紀錄！":"")):"";
  document.getElementById("ovEnd").classList.add("on")}
 document.getElementById("pausebtn").onclick=()=>{if(G)pause()};
 document.getElementById("resumebtn").onclick=()=>{document.getElementById("ovPause").classList.remove("on");G.state="play";last=performance.now()};
@@ -761,14 +761,14 @@ function buildGrow(msg){const p=document.getElementById("growPane");if(!PA){p.in
  for(const n of N)if(n.lv===1&&n.req.length===0)g+='<text class="cn" x="'+n.x+'" y="'+(n.y+58)+'">'+escT(n.n)+'</text>';
  g+='</svg>';const s=growNode&&by[growNode];let info='<div class="nm"><b>點一顆節點看說明</b><div>亮框＝現在可以解鎖；金色＝已解鎖；暗的＝要先解鎖連過來的節點。越上面、越旁邊的節點越強，也越貴。</div></div>';
  if(s){const need=(s.lv>1&&!own(by[s.k+(s.lv-1)])?[nm(by[s.k+(s.lv-1)])]:[]).concat(s.req.filter(([k,l])=>(nd[k]||0)<l).map(([k,l])=>nm(by[k+l])));
-  info='<div class="nm"><b>'+s.ic+" "+escT(nm(s))+'</b><div>'+escT(s.d)+(need.length?'<br><span style="color:#ff9a8a">要先解鎖：'+escT(need.join("、"))+'</span>':'')+'</div></div>'+(own(s)?'<button class="btn gray sm" disabled>已解鎖</button>':can(s)?'<button class="btn sm'+(x.shard<s.cost?" gray":"")+'" id="growBuy">解鎖 ◆'+s.cost+'</button>':'<button class="btn gray sm" disabled>未開放</button>')}
- p.innerHTML='<div class="muted" style="margin:6px 0">用始源碎片解鎖節點，效果只在深淵狂潮裡生效。每個人各自一棵，解鎖後不能退。</div><select class="gsel" id="growSel">'+L.map(y=>'<option value="'+escT(y.s.id)+'"'+(y.s.id===growId?" selected":"")+'>'+(y.s.no?escT(y.s.no)+" ":"")+escT(y.s.name)+'（'+escT(y.s.cls)+'）</option>').join("")+'</select>　<b style="color:#d8b4ff">◆ 始源碎片 '+x.shard+'</b>　<span class="muted">已投入 '+spent+' / '+total+'</span>'+(msg?'<div style="color:#ffd98a;margin-top:6px">'+escT(msg)+'</div>':'')+'<div class="treewrap">'+g+'</div><div class="ninfo">'+info+'</div>';
+  info='<div class="nm"><b>'+s.ic+" "+escT(nm(s))+'</b><div>'+escT(s.d)+(need.length?'<br><span style="color:#ff9a8a">要先解鎖：'+escT(need.join("、"))+'</span>':'')+'</div></div>'+(own(s)?'<button class="btn gray sm" disabled>已解鎖</button>':can(s)?'<button class="btn sm'+(x.gem<s.cost?" gray":"")+'" id="growBuy">解鎖 💠'+s.cost+'</button>':'<button class="btn gray sm" disabled>未開放</button>')}
+ p.innerHTML='<div class="muted" style="margin:6px 0">用💠淵晶解鎖節點（淵晶只能在深淵狂潮裡取得：每撐 1 分鐘、每擊破一位 Boss 都會拿到），效果只在深淵狂潮裡生效。每個人各自一棵，解鎖後不能退。</div><select class="gsel" id="growSel">'+L.map(y=>'<option value="'+escT(y.s.id)+'"'+(y.s.id===growId?" selected":"")+'>'+(y.s.no?escT(y.s.no)+" ":"")+escT(y.s.name)+'（'+escT(y.s.cls)+'）</option>').join("")+'</select>　<b style="color:#d8b4ff">💠 淵晶 '+x.gem+'</b>　<span class="muted">已投入 '+spent+' / '+total+'</span>'+(msg?'<div style="color:#ffd98a;margin-top:6px">'+escT(msg)+'</div>':'')+'<div class="treewrap">'+g+'</div><div class="ninfo">'+info+'</div>';
  document.getElementById("growSel").onchange=e=>{growId=e.target.value;growNode=null;buildGrow()};
  p.querySelectorAll(".nd").forEach(el=>el.onclick=()=>{growNode=el.dataset.id;buildGrow()});
  const bb=document.getElementById("growBuy");if(bb)bb.onclick=()=>{const r=PA.SV.nodeBuy(growId,s.k,s.lv);buildGrow(r.msg)}}
 function buildClassPicker(){const g=document.getElementById("clsgrid");g.innerHTML="";
  if(!PA){g.innerHTML='<p class="muted" style="grid-column:1/-1">請從遊戲裡「聖塔廣場 → 無盡之塔 → 深淵狂潮」進入。</p>';return}
- const cf=PA.SV.cfg();document.getElementById("rewardTxt").textContent="獎勵：每撐過 1 分鐘得 "+cf.per+" 片始源碎片、擊破全部 12 位 Boss 再 +"+cf.win+"（每人每天最多 "+cf.cap+" 片）。";
+ const cf=PA.SV.cfg();document.getElementById("rewardTxt").textContent="獎勵：每撐過 1 分鐘得 "+cf.per+" 片始源碎片、擊破全部 12 位 Boss 再 +"+cf.win+"（每人每天最多 "+cf.cap+" 片）。另外得💠淵晶：每分鐘 "+cf.gm+"、每擊破一位 Boss "+cf.gb+"、通關再 +"+cf.gw+"（沒有上限，拿來點探淵之樹）。";
  const L=PA.SV.list();if(!L.length){g.innerHTML='<p class="muted" style="grid-column:1/-1">還沒有建立角色的冒險者。</p>';return}
  for(const x of L){const s=x.s,k=(CLK[s.cls]||"w")+(s.gender==="女"?"f":"m");
   const b=document.createElement("button");b.className="cls";b.appendChild(charIcon(k));
