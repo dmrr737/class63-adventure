@@ -349,7 +349,7 @@ function mobAI(e,dt,dx,dy,l){const d=ET[e.type],P=G.P,dm=e.dmg*(1+G.t/600)*(e.em
  case"dash":if(e.ds>0){e.ds-=dt;return 3.2}if(e.tl>0){e.tl-=dt;e.flash=.1;if(e.tl<=0)e.ds=.45;return 0}if(e.cd<=0&&l<300&&l>70){e.cd=d.cd||4;e.tl=.4}return 1;
  case"blink":if(go&&l>130){e.cd=5;G.FX.push({k:"ring",x:e.x,y:e.y,r0:30,r1:6,d:.25,c:"165,139,216",w:4});const a=Math.random()*6.28;e.x=P.x+Math.cos(a)*95;e.y=P.y+Math.sin(a)*95;e.stun=.55;G.FX.push({k:"ring",x:e.x,y:e.y,r0:6,r1:34,d:.3,c:"165,139,216",w:4})}return 1;
  case"hide":if(!e.rev){e.hid=1;if(l<150){e.rev=1;e.hid=0;e.ds=.5;e.amb=1}}if(e.ds>0){e.ds-=dt;return 3}return 1;
- case"thorn":if(e.cd<=0){e.cd=1.2;if(on)G.FX.push({k:"ring",x:e.x,y:e.y,r0:20,r1:78,d:.3,c:"170,170,150",w:3});if(l<78)hitP(dm*.5)}return 1}
+ case"thorn":if(e.cd<=0){e.cd=1.2;if(on)G.FX.push({k:"ring",x:e.x,y:e.y,r0:20,r1:78,d:.3,c:"255,40,40",w:3});if(l<78)hitP(dm*.5)}return 1}
  return 1}
 
 const BD=[
@@ -376,8 +376,8 @@ function spawnBoss(i){const d=BD[i%12],hp=400*Math.pow(1.4,i),dm=10+2.2*i,e=spaw
  if(e.bi===11){const s=spawnEnemy("shade",hp*.6,1);Object.assign(s,{bi:12,seq:i,bd:dm,cd:1.5,dmg:14+2*i,r:22})}
  toast("⚠ 第 "+(i+1)+" 位 Boss「"+d.n+"」："+d.tip);loadBoss(i+1)}
 function minion(type,b,hp,dm){const e=spawnEnemy(type,1),a=Math.random()*6.28;Object.assign(e,{x:b.x+Math.cos(a)*90,y:b.y+Math.sin(a)*90,hp,mhp:hp,fixed:1,cd:1.5,bd:dm,life:type==="core"?undefined:22});return e}
-function eb(x,y,a,sp,dm,o){if(G.EB.length<320)G.EB.push(Object.assign({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:9,dm,life:4.5,c:"#9fe8ff"},o))}
-function hz(x,y,r,tel,dm,o){G.HZ.push(Object.assign({x,y,r,tel,t:0,dm,c:"255,80,60"},o))}
+function eb(x,y,a,sp,dm,o){if(G.EB.length<320)G.EB.push(Object.assign({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:9,dm,life:4.5,c:"#9fe8ff"},o,{c:"#ff2d2d"}))}/* V399：敵方攻擊一律紅色 */
+function hz(x,y,r,tel,dm,o){G.HZ.push(Object.assign({x,y,r,tel,t:0,dm,c:"255,80,60"},o,{c:"255,40,40"}))}
 function hitP(dm,fx){const P=G.P;if(P.god>0||P.stealth>0||P.inv>0)return 0;hurtPlayer(dm);if(fx&&G.state==="play")fx(P);return 1}
 /* 回傳 [速度,dx,dy] 表示這一格由 Boss 自己決定移動；不回傳＝照常走向玩家 */
 function bossAI(e,dt,dx,dy,l){const P=G.P,a=Math.atan2(dy,dx),dm=e.bd,sx=e.x,sy=e.y-30;e.cd-=dt;const go=e.cd<=0;
@@ -429,8 +429,8 @@ function drawHostile(ts,P){
  for(const k of G.KEYS){const b=Math.sin(ts*6)*4;ctx.strokeStyle="rgba(255,215,90,.5)";ctx.lineWidth=3;ctx.setLineDash([8,8]);ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(k.x,k.y);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle="rgba(255,215,90,.3)";circ(k.x,k.y,26,1);ctx.strokeStyle="#ffd34d";ctx.lineWidth=5;circ(k.x-6,k.y-4+b,7);ctx.beginPath();ctx.moveTo(k.x,k.y-4+b);ctx.lineTo(k.x+16,k.y-4+b);ctx.moveTo(k.x+11,k.y-4+b);ctx.lineTo(k.x+11,k.y+3+b);ctx.stroke()}}
 function drawHostileTop(ts,P){
- for(const b of G.EB){ctx.fillStyle=b.c;ctx.globalAlpha=.35;circ(b.x,b.y,b.r*1.7,1);ctx.globalAlpha=1;circ(b.x,b.y,b.r,1);ctx.fillStyle="#fff";circ(b.x,b.y,b.r*.4,1)}
- for(const e of G.E)if(e.bi===5){ctx.strokeStyle="rgba(127,214,201,.45)";ctx.lineWidth=3;ctx.setLineDash([10,10]);circ(e.x,e.y,230);ctx.setLineDash([])}
+ for(const b of G.EB){ctx.fillStyle=b.c;ctx.globalAlpha=.35;circ(b.x,b.y,b.r*1.7,1);ctx.globalAlpha=1;circ(b.x,b.y,b.r,1);ctx.strokeStyle="#5a0000";ctx.lineWidth=2;circ(b.x,b.y,b.r);ctx.fillStyle="#ffd9d9";circ(b.x,b.y,b.r*.35,1)}
+ for(const e of G.E)if(e.bi===5){ctx.strokeStyle="rgba(255,60,60,.5)";ctx.lineWidth=3;ctx.setLineDash([10,10]);circ(e.x,e.y,230);ctx.setLineDash([])}
  ctx.textAlign="center";ctx.font="bold 15px sans-serif";let y=P.y-66;
  if(P.ring){ctx.strokeStyle="#ffd34d";ctx.lineWidth=4;circ(P.x,P.y,30+Math.sin(ts*10)*2);ctx.fillStyle="#ffd34d";ctx.fillText("竊靈環 "+Math.ceil(P.ring.t),P.x,y);y-=18}
  if(P.conf>0){ctx.fillStyle="#c08bff";ctx.fillText("錯亂",P.x,y);y-=18}
@@ -741,7 +741,7 @@ function draw(ts){const P=G.P;
  if(G.cls.k==="p"){const r=G.basic.r||80,pu=1+Math.sin(ts*4)*.03,sh=sq("shadow_mode");const gr=ctx.createRadialGradient(P.x,P.y,r*.2,P.x,P.y,r*pu);
   gr.addColorStop(0,"rgba(255,230,140,.05)");gr.addColorStop(.8,sh?"rgba(160,90,230,.2)":"rgba(255,215,110,.18)");gr.addColorStop(1,sh?"rgba(200,140,255,.5)":"rgba(255,240,180,.5)");ctx.fillStyle=gr;circ(P.x,P.y,r*pu,1)}
  if(G.decoy){const D=G.decoy;ctx.fillStyle="#c9a45c";ctx.fillRect(D.x-3,D.y-40,6,44);ctx.fillRect(D.x-16,D.y-30,32,5);ctx.fillStyle="#e8cf8a";circ(D.x,D.y-46,10,1);ctx.fillStyle="#7a5a2a";ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillText("來打我",D.x,D.y-62)}
- for(const g of G.Gm){const c=g.v>=10?"#ff5fd2":g.v>=4?"#5fe0ff":g.v>=2?"#7dff9a":"#7fb2ff",s=g.v>=10?9:g.v>=4?7:5;ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(g.x,g.y-s);ctx.lineTo(g.x+s*.7,g.y);ctx.lineTo(g.x,g.y+s);ctx.lineTo(g.x-s*.7,g.y);ctx.closePath();ctx.fill();ctx.fillStyle="#fff8";ctx.fillRect(g.x-1,g.y-s*.6,2,s*.5)}
+ for(const g of G.Gm){const c=g.v>=10?"#c58bff":g.v>=4?"#5fe0ff":g.v>=2?"#7dff9a":"#7fb2ff",s=g.v>=10?9:g.v>=4?7:5;ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(g.x,g.y-s);ctx.lineTo(g.x+s*.7,g.y);ctx.lineTo(g.x,g.y+s);ctx.lineTo(g.x-s*.7,g.y);ctx.closePath();ctx.fill();ctx.fillStyle="#fff8";ctx.fillRect(g.x-1,g.y-s*.6,2,s*.5)}
  ctx.font="18px sans-serif";ctx.textAlign="center";for(const m of G.meats)ctx.fillText("🍖",m.x,m.y+6);
  for(const c of G.chests){const im=IMG["chest_"+c.r],S=c.r==="SSR"?78:c.r==="SR"?70:58,fr=c.open===undefined?0:Math.min(15,(c.open/.9*16)|0),b=c.open===undefined?Math.sin(ts*5)*3:0;
   if(c.open===undefined){ctx.globalAlpha=.35+.2*Math.sin(ts*4);ctx.fillStyle=c.r==="SSR"?"#ff9a2a":c.r==="SR"?"#c08bff":c.r==="R"?"#ffd34d":"#ffffff";circ(c.x,c.y,S*.55,1);ctx.globalAlpha=1}
